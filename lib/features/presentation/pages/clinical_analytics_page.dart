@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/models/patient_profile_model.dart';
 import '../../../../core/models/scan_record_model.dart';
 import '../../../../core/services/locale_service.dart';
+import '../../../../core/services/patient_profile_service.dart';
 import '../../../../core/services/scan_history_storage.dart';
 
 class ClinicalAnalyticsPage extends StatefulWidget {
@@ -107,6 +109,92 @@ class _ClinicalAnalyticsPageState extends State<ClinicalAnalyticsPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          ValueListenableBuilder<PatientProfile>(
+                            valueListenable:
+                                PatientProfileService.currentProfile,
+                            builder: (context, profile, _) {
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: const Color(0xFFE0E0E0),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const CircleAvatar(
+                                      radius: 18,
+                                      backgroundColor: Color(0xFF004D40),
+                                      child: Icon(
+                                        Icons.person,
+                                        color: Colors.white,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            profile.name,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF004D40),
+                                            ),
+                                          ),
+                                          Text(
+                                            '${isUrdu ? "عمر" : "Age"}: ${profile.age} • ${profile.fitzpatrickType}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.black54,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE0F2F1),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.location_on,
+                                            size: 12,
+                                            color: Color(0xFF004D40),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            profile.city,
+                                            style: const TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF004D40),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
                           Row(
                             children: [
                               Expanded(
@@ -159,7 +247,6 @@ class _ClinicalAnalyticsPageState extends State<ClinicalAnalyticsPage> {
                             ],
                           ),
                           const SizedBox(height: 16),
-
                           Card(
                             elevation: 1,
                             shape: RoundedRectangleBorder(
@@ -197,7 +284,6 @@ class _ClinicalAnalyticsPageState extends State<ClinicalAnalyticsPage> {
                                     ),
                                   ),
                                   const SizedBox(height: 16),
-
                                   if (totalScans == 0)
                                     Container(
                                       height: 16,
@@ -286,7 +372,6 @@ class _ClinicalAnalyticsPageState extends State<ClinicalAnalyticsPage> {
                             ),
                           ),
                           const SizedBox(height: 16),
-
                           Card(
                             elevation: 1,
                             shape: RoundedRectangleBorder(
@@ -381,7 +466,6 @@ class _ClinicalAnalyticsPageState extends State<ClinicalAnalyticsPage> {
                             ),
                           ),
                           const SizedBox(height: 16),
-
                           Card(
                             elevation: 1,
                             shape: RoundedRectangleBorder(

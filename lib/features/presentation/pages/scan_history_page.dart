@@ -2,9 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/models/clinic_recommendation_model.dart';
 import '../../../../core/models/scan_record_model.dart';
+import '../../../../core/services/clinic_locator_service.dart';
 import '../../../../core/services/locale_service.dart';
+import '../../../../core/services/patient_profile_service.dart';
 import '../../../../core/services/scan_history_storage.dart';
+import 'nearby_clinics_page.dart';
 
 class ScanHistoryPage extends StatefulWidget {
   final VoidCallback? onNavigateToTriage;
@@ -92,6 +96,11 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
     final riskColor = _getRiskColor(record.riskLevel);
     final riskBgColor = _getRiskBgColor(record.riskLevel);
     final isHighRisk = record.riskLevel.toLowerCase() == 'high';
+    final isUrdu = LocaleService.isUrdu;
+
+    final detectedCity = PatientProfileService.profile.city;
+    final allClinics = record.recommendedClinics;
+    final clinics = allClinics.take(3).toList();
 
     showModalBottomSheet(
       context: context,
@@ -328,6 +337,86 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
                     ),
                     const SizedBox(height: 14),
                   ],
+                  if (clinics.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.local_hospital_rounded,
+                          size: 18,
+                          color: Color(0xFF00796B),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isUrdu
+                                    ? 'قریبی طبی مراکز'
+                                    : 'Nearby Healthcare Facilities',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF004D40),
+                                ),
+                              ),
+                              Text(
+                                isUrdu
+                                    ? '$detectedCity کے قریبی طبی مراکز'
+                                    : 'Healthcare Centers Near $detectedCity',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    ...clinics.map(
+                      (clinic) => _buildDetailClinicCard(clinic, isUrdu),
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF004D40),
+                          side: const BorderSide(
+                            color: Color(0xFF00796B),
+                            width: 1.2,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => NearbyClinicsPage(
+                                cityName: detectedCity,
+                                clinics: allClinics,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          isUrdu
+                              ? 'تمام قریبی کلینکس دیکھیں'
+                              : 'View All Clinics Nearby (${allClinics.length})',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   Row(
                     children: [
                       Expanded(
@@ -371,6 +460,206 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildDetailClinicCard(ClinicRecommendation clinic, bool isUrdu) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F9FA),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF80CBC4), width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      clinic.name,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF004D40),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      clinic.specialty,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE0F2F1),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.star_rounded,
+                      color: Colors.amber,
+                      size: 14,
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      clinic.rating.toStringAsFixed(1),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF004D40),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.location_on_outlined,
+                size: 14,
+                color: Colors.grey.shade600,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  clinic.address,
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade800),
+                ),
+              ),
+            ],
+          ),
+          if (clinic.distanceKm != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F5E9),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: const Color(0xFFA5D6A7)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.near_me_outlined,
+                    size: 11,
+                    color: Color(0xFF2E7D32),
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    isUrdu
+                        ? '${clinic.distanceKm!.toStringAsFixed(1)} کلومیٹر دور'
+                        : '${clinic.distanceKm!.toStringAsFixed(1)} km away',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF2E7D32),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF004D40).withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  isUrdu ? 'ماہر امراض جلد (Dermatology)' : 'Dermatology',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF004D40),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              if (clinic.contactNumber.trim().isNotEmpty) ...[
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF004D40),
+                    side: const BorderSide(color: Color(0xFF00796B)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  icon: const Icon(Icons.phone_outlined, size: 13),
+                  label: Text(
+                    isUrdu ? 'کال کریں' : 'Call',
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onPressed: () =>
+                      ClinicLocatorService.launchDialer(clinic.contactNumber),
+                ),
+                const SizedBox(width: 6),
+              ],
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF004D40),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                icon: const Icon(Icons.directions_outlined, size: 13),
+                label: Text(
+                  isUrdu ? 'راستہ دیکھیں' : 'Get Directions',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onPressed: () => ClinicLocatorService.launchDirections(
+                  latitude: clinic.latitude,
+                  longitude: clinic.longitude,
+                  clinicName: clinic.name,
+                  mapsUrl: clinic.mapsUrl,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

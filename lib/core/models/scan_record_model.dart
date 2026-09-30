@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'clinic_recommendation_model.dart';
+
 class ScanRecord {
   final String id;
   final DateTime dateTime;
@@ -8,6 +10,7 @@ class ScanRecord {
   final double confidenceScore;
   final String thumbnailPath;
   final List<String> clinicalRecommendations;
+  final List<ClinicRecommendation> recommendedClinics;
 
   const ScanRecord({
     required this.id,
@@ -17,6 +20,7 @@ class ScanRecord {
     required this.confidenceScore,
     required this.thumbnailPath,
     required this.clinicalRecommendations,
+    this.recommendedClinics = const [],
   });
 
   Map<String, dynamic> toMap() {
@@ -28,6 +32,7 @@ class ScanRecord {
       'confidenceScore': confidenceScore,
       'thumbnailPath': thumbnailPath,
       'clinicalRecommendations': clinicalRecommendations,
+      'recommendedClinics': recommendedClinics.map((c) => c.toMap()).toList(),
     };
   }
 
@@ -46,6 +51,12 @@ class ScanRecord {
               ?.map((e) => e.toString())
               .toList() ??
           [],
+      recommendedClinics: (map['recommendedClinics'] as List<dynamic>?)
+              ?.map(
+                (e) => ClinicRecommendation.fromMap(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          [],
     );
   }
 
@@ -62,6 +73,7 @@ class ScanRecord {
     double? confidenceScore,
     String? thumbnailPath,
     List<String>? clinicalRecommendations,
+    List<ClinicRecommendation>? recommendedClinics,
   }) {
     return ScanRecord(
       id: id ?? this.id,
@@ -72,6 +84,7 @@ class ScanRecord {
       thumbnailPath: thumbnailPath ?? this.thumbnailPath,
       clinicalRecommendations:
           clinicalRecommendations ?? this.clinicalRecommendations,
+      recommendedClinics: recommendedClinics ?? this.recommendedClinics,
     );
   }
 }

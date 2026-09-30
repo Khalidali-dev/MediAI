@@ -9,11 +9,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/services/locale_service.dart';
+import 'core/services/patient_profile_service.dart';
 import 'features/features.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocaleService.init();
+  await PatientProfileService.init();
 
   try {
     await Firebase.initializeApp();

@@ -236,6 +236,12 @@
       "languageVersion": "3.11"
     },
     {
+      "name": "dbus",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/dbus-0.7.15",
+      "packageUri": "lib/",
+      "languageVersion": "2.17"
+    },
+    {
       "name": "decimal",
       "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/decimal-3.2.6",
       "packageUri": "lib/",
@@ -458,6 +464,78 @@
       "languageVersion": "3.10"
     },
     {
+      "name": "geoclue",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geoclue-0.1.1",
+      "packageUri": "lib/",
+      "languageVersion": "2.16"
+    },
+    {
+      "name": "geocoding",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geocoding-5.0.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.3"
+    },
+    {
+      "name": "geocoding_android",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geocoding_android-5.1.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.12"
+    },
+    {
+      "name": "geocoding_darwin",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geocoding_darwin-1.0.3",
+      "packageUri": "lib/",
+      "languageVersion": "3.8"
+    },
+    {
+      "name": "geocoding_platform_interface",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geocoding_platform_interface-5.0.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.8"
+    },
+    {
+      "name": "geolocator",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geolocator-14.0.3",
+      "packageUri": "lib/",
+      "languageVersion": "3.5"
+    },
+    {
+      "name": "geolocator_android",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geolocator_android-5.0.3",
+      "packageUri": "lib/",
+      "languageVersion": "3.5"
+    },
+    {
+      "name": "geolocator_apple",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geolocator_apple-2.3.14",
+      "packageUri": "lib/",
+      "languageVersion": "3.5"
+    },
+    {
+      "name": "geolocator_linux",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geolocator_linux-0.2.6",
+      "packageUri": "lib/",
+      "languageVersion": "3.5"
+    },
+    {
+      "name": "geolocator_platform_interface",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geolocator_platform_interface-4.3.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.5"
+    },
+    {
+      "name": "geolocator_web",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geolocator_web-4.1.4",
+      "packageUri": "lib/",
+      "languageVersion": "3.5"
+    },
+    {
+      "name": "geolocator_windows",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/geolocator_windows-0.2.5",
+      "packageUri": "lib/",
+      "languageVersion": "3.5"
+    },
+    {
       "name": "glob",
       "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/glob-2.2.0",
       "packageUri": "lib/",
@@ -468,6 +546,12 @@
       "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/graphs-2.3.2",
       "packageUri": "lib/",
       "languageVersion": "3.4"
+    },
+    {
+      "name": "gsettings",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/gsettings-0.2.8",
+      "packageUri": "lib/",
+      "languageVersion": "2.12"
     },
     {
       "name": "handlebars_dart",
@@ -708,6 +792,18 @@
       "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/package_config-2.2.0",
       "packageUri": "lib/",
       "languageVersion": "3.4"
+    },
+    {
+      "name": "package_info_plus",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/package_info_plus-10.2.1",
+      "packageUri": "lib/",
+      "languageVersion": "3.10"
+    },
+    {
+      "name": "package_info_plus_platform_interface",
+      "rootUri": "file:///Users/khalid/.pub-cache/hosted/pub.dev/package_info_plus_platform_interface-4.1.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.10"
     },
     {
       "name": "path",

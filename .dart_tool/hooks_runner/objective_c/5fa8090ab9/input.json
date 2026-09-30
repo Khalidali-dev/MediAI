@@ -1,0 +1,29 @@
+{
+  "assets": {},
+  "config": {
+    "build_asset_types": [
+      "code_assets/code"
+    ],
+    "extensions": {
+      "code_assets": {
+        "android": {
+          "target_ndk_api": 25
+        },
+        "c_compiler": {
+          "ar": "/Users/khalid/Library/Android/sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-ar",
+          "cc": "/Users/khalid/Library/Android/sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/bin/clang",
+          "ld": "/Users/khalid/Library/Android/sdk/ndk/30.0.16248370/toolchains/llvm/prebuilt/darwin-x86_64/bin/ld.lld"
+        },
+        "link_mode_preference": "dynamic",
+        "target_architecture": "x64",
+        "target_os": "android"
+      }
+    },
+    "linking_enabled": true
+  },
+  "out_dir_shared": "/Users/khalid/Flutter Projects/Freelance/MediAI/.dart_tool/hooks_runner/shared/objective_c/build/",
+  "out_file": "/Users/khalid/Flutter Projects/Freelance/MediAI/.dart_tool/hooks_runner/objective_c/5fa8090ab9/output.json",
+  "package_name": "objective_c",
+  "package_root": "/Users/khalid/.pub-cache/hosted/pub.dev/objective_c-9.5.0/",
+  "user_defines": {}
+}

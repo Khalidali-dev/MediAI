@@ -1,3 +1,4 @@
+import '../../../../core/models/clinic_recommendation_model.dart';
 import 'skin_analysis_entity.dart';
 
 class TriageSummaryEntity {
@@ -15,6 +16,7 @@ class TriageSummaryEntity {
   final String? openFdaWarningsUr;
   final List<String> protocolRecommendationsEn;
   final List<String> protocolRecommendationsUr;
+  final List<ClinicRecommendation> recommendedClinics;
   final Map<String, dynamic>? a2uiPayload;
   final DateTime createdAt;
 
@@ -44,6 +46,7 @@ class TriageSummaryEntity {
     List<String>? protocolRecommendationsEn,
     this.protocolRecommendationsUr = const [],
     List<String>? protocolRecommendations,
+    this.recommendedClinics = const [],
     this.a2uiPayload,
     required this.createdAt,
   }) : diagnosticSynthesisEn =
@@ -69,6 +72,7 @@ class TriageSummaryEntity {
       'protocolRecommendationsEn': protocolRecommendationsEn,
       'protocolRecommendationsUr': protocolRecommendationsUr,
       'protocolRecommendations': protocolRecommendations,
+      'recommendedClinics': recommendedClinics.map((c) => c.toMap()).toList(),
       'a2uiPayload': a2uiPayload,
       'createdAt': createdAt.toIso8601String(),
     };
@@ -96,6 +100,14 @@ class TriageSummaryEntity {
             .toList() ??
         [];
 
+    final clinics =
+        (json['recommendedClinics'] as List<dynamic>?)
+            ?.map(
+              (e) => ClinicRecommendation.fromMap(e as Map<String, dynamic>),
+            )
+            .toList() ??
+        [];
+
     return TriageSummaryEntity(
       id: json['id'] as String? ?? '',
       skinAnalysis: SkinAnalysisEntity.fromJson(
@@ -117,10 +129,53 @@ class TriageSummaryEntity {
       openFdaWarningsUr: json['openFdaWarningsUr'] as String?,
       protocolRecommendationsEn: recsEn,
       protocolRecommendationsUr: recsUr,
+      recommendedClinics: clinics,
       a2uiPayload: json['a2uiPayload'] as Map<String, dynamic>?,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now()
           : DateTime.now(),
+    );
+  }
+
+  TriageSummaryEntity copyWith({
+    String? id,
+    SkinAnalysisEntity? skinAnalysis,
+    String? symptoms,
+    String? medication,
+    String? riskLevel,
+    String? laymanTitleEn,
+    String? laymanTitleUr,
+    String? diagnosticSynthesisEn,
+    String? diagnosticSynthesisUr,
+    List<String>? clinicalObservations,
+    String? openFdaWarnings,
+    String? openFdaWarningsUr,
+    List<String>? protocolRecommendationsEn,
+    List<String>? protocolRecommendationsUr,
+    List<ClinicRecommendation>? recommendedClinics,
+    Map<String, dynamic>? a2uiPayload,
+    DateTime? createdAt,
+  }) {
+    return TriageSummaryEntity(
+      id: id ?? this.id,
+      skinAnalysis: skinAnalysis ?? this.skinAnalysis,
+      symptoms: symptoms ?? this.symptoms,
+      medication: medication ?? this.medication,
+      riskLevel: riskLevel ?? this.riskLevel,
+      laymanTitleEn: laymanTitleEn ?? this.laymanTitleEn,
+      laymanTitleUr: laymanTitleUr ?? this.laymanTitleUr,
+      diagnosticSynthesisEn: diagnosticSynthesisEn ?? this.diagnosticSynthesisEn,
+      diagnosticSynthesisUr: diagnosticSynthesisUr ?? this.diagnosticSynthesisUr,
+      clinicalObservations: clinicalObservations ?? this.clinicalObservations,
+      openFdaWarnings: openFdaWarnings ?? this.openFdaWarnings,
+      openFdaWarningsUr: openFdaWarningsUr ?? this.openFdaWarningsUr,
+      protocolRecommendationsEn:
+          protocolRecommendationsEn ?? this.protocolRecommendationsEn,
+      protocolRecommendationsUr:
+          protocolRecommendationsUr ?? this.protocolRecommendationsUr,
+      recommendedClinics: recommendedClinics ?? this.recommendedClinics,
+      a2uiPayload: a2uiPayload ?? this.a2uiPayload,
+      createdAt: createdAt ?? this.createdAt,
     );
   }
 }

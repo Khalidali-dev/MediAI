@@ -3,7 +3,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/models/clinic_recommendation_model.dart';
 import '../../../core/models/scan_record_model.dart';
+import '../../../core/services/clinic_locator_service.dart';
+import '../../../core/services/location_service.dart';
 import '../../../core/services/scan_history_storage.dart';
 import '../../data/data.dart';
 import '../../domain/domain.dart';
@@ -104,6 +107,15 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
         );
       }
 
+      final pos = await LocationService.instance.getCurrentCoordinates();
+      final nearbyList = pos != null
+          ? await ClinicLocatorService.getNearbyClinics(
+              pos.latitude,
+              pos.longitude,
+            )
+          : const <ClinicRecommendation>[];
+      final recommendedClinics = nearbyList.take(3).toList();
+
       await ScanHistoryStorage.saveScan(
         ScanRecord(
           id: scanId,
@@ -113,6 +125,7 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
           confidenceScore: skinAnalysis.confidence,
           thumbnailPath: event.imagePath,
           clinicalRecommendations: initialRecommendations,
+          recommendedClinics: recommendedClinics,
         ),
       );
 
@@ -141,7 +154,8 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
             !_currentVerificationResult!.isValidSkin)) {
       emit(
         const TriageFailure(
-          message: 'No valid skin lesion detected. Please capture a clear, close-up (2-3 cm) macro view of the skin spot.',
+          message:
+              'No valid skin lesion detected. Please capture a clear, close-up (2-3 cm) macro view of the skin spot.',
         ),
       );
       return;
@@ -163,14 +177,24 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
         drugSafetyDetails: drugSafety,
       );
 
-      await repository.saveTriageSummary(summary);
+      final pos = await LocationService.instance.getCurrentCoordinates();
+      final nearbyList = pos != null
+          ? await ClinicLocatorService.getNearbyClinics(
+              pos.latitude,
+              pos.longitude,
+            )
+          : const <ClinicRecommendation>[];
+      final clinics = nearbyList.take(3).toList();
+
+      final enrichedSummary = summary.copyWith(recommendedClinics: clinics);
+      await repository.saveTriageSummary(enrichedSummary);
 
       if (_currentScanRecordId != null && _currentSkinAnalysis != null) {
         final synthesisRecs = <String>[];
-        if (summary.diagnosticSynthesisEn.isNotEmpty) {
-          synthesisRecs.add(summary.diagnosticSynthesisEn);
+        if (enrichedSummary.diagnosticSynthesisEn.isNotEmpty) {
+          synthesisRecs.add(enrichedSummary.diagnosticSynthesisEn);
         }
-        for (final item in summary.protocolRecommendationsEn) {
+        for (final item in enrichedSummary.protocolRecommendationsEn) {
           if (item.trim().isNotEmpty) synthesisRecs.add(item.trim());
         }
         if (synthesisRecs.isEmpty &&
@@ -191,11 +215,12 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
             confidenceScore: _currentSkinAnalysis!.confidence,
             thumbnailPath: _currentSkinAnalysis!.imagePath,
             clinicalRecommendations: synthesisRecs,
+            recommendedClinics: clinics,
           ),
         );
       }
 
-      emit(TriageSuccess(summary: summary));
+      emit(TriageSuccess(summary: enrichedSummary));
     } catch (e) {
       emit(
         TriageFailure(
