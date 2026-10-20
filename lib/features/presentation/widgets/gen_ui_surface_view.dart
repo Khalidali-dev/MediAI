@@ -12,6 +12,7 @@ import '../../../../core/services/patient_profile_service.dart';
 import '../../domain/domain.dart';
 import '../pages/nearby_clinics_page.dart';
 import '../utils/clinical_pdf_generator.dart';
+import 'emergency_red_flag_banner.dart';
 
 class GenUiSurfaceView extends StatefulWidget {
   final TriageSummaryEntity summary;
@@ -71,15 +72,23 @@ class _GenUiSurfaceViewState extends State<GenUiSurfaceView> {
           pos.latitude,
           pos.longitude,
         );
+      } else {
+        clinics = ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
       }
       if (mounted) {
         setState(() {
           _currentPosition = pos;
           _detectedCity = area;
-          _nearbyClinics = clinics;
+          _nearbyClinics = clinics.isNotEmpty ? clinics : widget.summary.recommendedClinics;
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _nearbyClinics = ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
+        });
+      }
+    }
   }
 
   @override
@@ -134,11 +143,51 @@ class _GenUiSurfaceViewState extends State<GenUiSurfaceView> {
       ),
     };
 
+    final payload = summary.a2uiPayload;
+    final bool isSystemicDistress =
+        payload?['isSystemicDistressFlagged'] as bool? ?? false;
+    final List<String> vitalTriggers =
+        (payload?['vitalTriggers'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const <String>[];
+
+    final isHighRiskOutcome = EmergencyRedFlagBanner.isHighRiskSeverity(
+      riskLevel: summary.riskLevel,
+      conditionName: summary.skinAnalysis.conditionName,
+      isHighRisk: summary.skinAnalysis.isHighRisk,
+      confidence: summary.skinAnalysis.confidence,
+    );
+
+    final bool shouldShowBanner = isHighRiskOutcome || isSystemicDistress;
+
     return Directionality(
       textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (shouldShowBanner)
+            EmergencyRedFlagBanner(
+              isUrdu: isUrdu,
+              clinics: _nearbyClinics ?? widget.summary.recommendedClinics,
+              isSystemicDistress: isSystemicDistress,
+              vitalTriggers: vitalTriggers,
+              onFindTertiaryHospital: () {
+                final detectedArea =
+                    _detectedCity ?? PatientProfileService.profile.city;
+                final allClinics =
+                    _nearbyClinics ?? widget.summary.recommendedClinics;
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => NearbyClinicsPage(
+                      cityName: detectedArea,
+                      clinics: allClinics,
+                      position: _currentPosition,
+                    ),
+                  ),
+                );
+              },
+            ),
           _buildRiskLevelCard(primaryColor, bgColor, borderColor, icon, isUrdu),
           const SizedBox(height: 12),
           _buildClinicalObservationsCard(isUrdu),
@@ -246,34 +295,7 @@ class _GenUiSurfaceViewState extends State<GenUiSurfaceView> {
                       softWrap: true,
                     ),
                     const SizedBox(height: 4),
-                    if (isUrdu) ...[
-                      Row(
-                        children: [
-                          Text(
-                            'طبی حوالہ: ',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey.shade700,
-                            ),
-                          ),
-                          Expanded(
-                            child: Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: Text(
-                                summary.skinAnalysis.conditionName,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.grey.shade800,
-                                  fontStyle: FontStyle.italic,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ] else ...[
+                    if (!isUrdu) ...[
                       Text(
                         'Scientific: ${summary.skinAnalysis.conditionName}',
                         style: TextStyle(
@@ -409,45 +431,77 @@ class _GenUiSurfaceViewState extends State<GenUiSurfaceView> {
               ),
               softWrap: true,
             ),
-            if (widget.summary.clinicalObservations.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text(
-                obsTitle,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 6),
-              ...widget.summary.clinicalObservations.map(
-                (obs) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2.5),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.check_circle_outline,
-                        size: 14,
-                        color: Color(0xFF00796B),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: isUrdu
-                            ? _buildUrduObservationRow(obs)
-                            : Text(
-                                obs,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey.shade800,
-                                ),
-                                softWrap: true,
-                              ),
-                      ),
-                    ],
+            if (isUrdu) ...[
+              if (widget.summary.clinicalObservationsUr.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  obsTitle,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
                   ),
                 ),
-              ),
+                const SizedBox(height: 6),
+                ...widget.summary.clinicalObservationsUr.map(
+                  (obs) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2.5),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.check_circle_outline,
+                          size: 14,
+                          color: Color(0xFF00796B),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildUrduObservationRow(obs),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ] else ...[
+              if (widget.summary.clinicalObservations.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  obsTitle,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ...widget.summary.clinicalObservations.map(
+                  (obs) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2.5),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.check_circle_outline,
+                          size: 14,
+                          color: Color(0xFF00796B),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            obs,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade800,
+                            ),
+                            softWrap: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
           ],
         ),
@@ -749,7 +803,7 @@ class _GenUiSurfaceViewState extends State<GenUiSurfaceView> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    isUrdu ? 'ماہر امراض جلد (Dermatology)' : 'Dermatology',
+                    isUrdu ? 'ماہر امراضِ جلد' : 'Dermatology',
                     style: const TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
@@ -908,29 +962,9 @@ class _GenUiSurfaceViewState extends State<GenUiSurfaceView> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: isUrdu
-                      ? Text.rich(
-                          TextSpan(
-                            children: [
-                              const TextSpan(text: 'خطرناک جلدی تل ('),
-                              WidgetSpan(
-                                child: Directionality(
-                                  textDirection: TextDirection.ltr,
-                                  child: Text(
-                                    'Melanoma',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.red.shade900,
-                                      fontSize: 11.5,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const TextSpan(
-                                text: ') کے امکان کے پیش نظر جلد از جلد ماہر امراض جلد سے بائیوپسی ٹیسٹ کروائیں۔ بغیر تصدیق کے خود سے کوئی مرہم نہ لگائیں۔',
-                              ),
-                            ],
-                          ),
-                          style: const TextStyle(
+                      ? const Text(
+                          'خطرناک جلدی تل (میلانوما) کے امکان کے پیش نظر جلد از جلد ماہر امراض جلد سے بائیوپسی ٹیسٹ کروائیں۔ بغیر تصدیق کے خود سے کوئی مرہم نہ لگائیں۔',
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: Color(0xFFBF360C),
@@ -954,7 +988,7 @@ class _GenUiSurfaceViewState extends State<GenUiSurfaceView> {
           if (hasFdaWarnings) ...[
             if (isUrdu) ...[
               const Text(
-                'ادویاتی حفاظتی انتباہ (FDA):',
+                'ادویاتی حفاظتی انتباہ و احتیاط:',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.bold,
@@ -973,17 +1007,14 @@ class _GenUiSurfaceViewState extends State<GenUiSurfaceView> {
                   softWrap: true,
                 )
               else if (hasEnglishFdaWarnings)
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    widget.summary.openFdaWarnings!,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.45,
-                      color: Colors.brown.shade900,
-                    ),
-                    softWrap: true,
+                Text(
+                  widget.summary.openFdaWarningsUr ?? 'ادویات کے متعلق مستند فارماسسٹ یا معالج سے مشورہ کریں۔',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.5,
+                    color: Colors.brown.shade900,
                   ),
+                  softWrap: true,
                 ),
             ] else ...[
               const Text(

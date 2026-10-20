@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/repositories/scan_repository.dart';
 import '../../../../core/services/locale_service.dart';
 import 'clinical_analytics_page.dart';
+import 'iot_vitals_page.dart';
 import 'patient_profile_page.dart';
 import 'scan_history_page.dart';
 import 'skin_triage_page.dart';
@@ -15,6 +17,12 @@ class MainShellPage extends StatefulWidget {
 
 class _MainShellPageState extends State<MainShellPage> {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    ScanRepository.instance.getAllScans();
+  }
 
   void _onDestinationSelected(int index) {
     setState(() => _selectedIndex = index);
@@ -38,6 +46,7 @@ class _MainShellPageState extends State<MainShellPage> {
               index: _selectedIndex,
               children: [
                 const SkinTriagePage(),
+                const IotVitalsPage(),
                 ScanHistoryPage(onNavigateToTriage: _navigateToTriage),
                 const ClinicalAnalyticsPage(),
                 const PatientProfilePage(),
@@ -57,6 +66,14 @@ class _MainShellPageState extends State<MainShellPage> {
                     color: Color(0xFF004D40),
                   ),
                   label: isUrdu ? 'اسکین' : 'Triage',
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.sensors_outlined),
+                  selectedIcon: const Icon(
+                    Icons.sensors,
+                    color: Color(0xFF004D40),
+                  ),
+                  label: isUrdu ? 'وائٹلز' : 'IoT Vitals',
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.history_outlined),

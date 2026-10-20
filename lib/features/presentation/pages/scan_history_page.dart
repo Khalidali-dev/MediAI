@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/models/clinic_recommendation_model.dart';
 import '../../../../core/models/scan_record_model.dart';
+import '../../../../core/repositories/scan_repository.dart';
 import '../../../../core/services/clinic_locator_service.dart';
 import '../../../../core/services/locale_service.dart';
 import '../../../../core/services/patient_profile_service.dart';
-import '../../../../core/services/scan_history_storage.dart';
+import '../widgets/emergency_red_flag_banner.dart';
+import 'lesion_progression_page.dart';
 import 'nearby_clinics_page.dart';
 
 class ScanHistoryPage extends StatefulWidget {
@@ -26,12 +28,29 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
   @override
   void initState() {
     super.initState();
+    _records = ScanRepository.instance.scansNotifier.value;
+    _isLoading = _records.isEmpty;
+    ScanRepository.instance.scansNotifier.addListener(_onScansNotifierChanged);
     _loadRecords();
   }
 
+  @override
+  void dispose() {
+    ScanRepository.instance.scansNotifier.removeListener(_onScansNotifierChanged);
+    super.dispose();
+  }
+
+  void _onScansNotifierChanged() {
+    if (mounted) {
+      setState(() {
+        _records = ScanRepository.instance.scansNotifier.value;
+        _isLoading = false;
+      });
+    }
+  }
+
   Future<void> _loadRecords() async {
-    setState(() => _isLoading = true);
-    final scans = await ScanHistoryStorage.getAllScans();
+    final scans = await ScanRepository.instance.getAllScans();
     if (mounted) {
       setState(() {
         _records = scans;
@@ -41,8 +60,7 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
   }
 
   Future<void> _deleteRecord(String id) async {
-    await ScanHistoryStorage.deleteScan(id);
-    await _loadRecords();
+    await ScanRepository.instance.deleteScan(id);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -90,6 +108,428 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
     } else {
       return '${dt.day}/${dt.month}/${dt.year}';
     }
+  }
+
+  (ScanRecord, ScanRecord)? _findAnatomicalMatch([ScanRecord? focused]) {
+    if (focused != null &&
+        ((focused.anatomicalLocation?.isNotEmpty ?? false) ||
+            (focused.lesionTag?.isNotEmpty ?? false))) {
+      for (final r in _records) {
+        if (r.id != focused.id) {
+          final locMatch = (focused.anatomicalLocation?.isNotEmpty ?? false) &&
+              focused.anatomicalLocation == r.anatomicalLocation;
+          final tagMatch = (focused.lesionTag?.isNotEmpty ?? false) &&
+              focused.lesionTag == r.lesionTag;
+          if (locMatch || tagMatch) {
+            final baseline =
+                focused.dateTime.isBefore(r.dateTime) ? focused : r;
+            final followUp =
+                focused.dateTime.isAfter(r.dateTime) ? focused : r;
+            return (baseline, followUp);
+          }
+        }
+      }
+    }
+
+    for (int i = 0; i < _records.length; i++) {
+      final r1 = _records[i];
+      final loc1 = r1.anatomicalLocation?.trim() ?? '';
+      final tag1 = r1.lesionTag?.trim() ?? '';
+      for (int j = i + 1; j < _records.length; j++) {
+        final r2 = _records[j];
+        final loc2 = r2.anatomicalLocation?.trim() ?? '';
+        final tag2 = r2.lesionTag?.trim() ?? '';
+        final bool matchedByLocation = loc1.isNotEmpty && loc1 == loc2;
+        final bool matchedByTag = tag1.isNotEmpty && tag1 == tag2;
+        if (matchedByLocation || matchedByTag) {
+          final baseline = r1.dateTime.isBefore(r2.dateTime) ? r1 : r2;
+          final followUp = r1.dateTime.isAfter(r2.dateTime) ? r1 : r2;
+          return (baseline, followUp);
+        }
+      }
+    }
+    return null;
+  }
+
+  void _openProgressionComparison(bool isUrdu, {ScanRecord? initialBaseline}) {
+    if (_records.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isUrdu
+                ? 'موازنے کے لیے کم از کم 2 اسکین ریکارڈز درکار ہیں۔'
+                : 'At least 2 scan records are required for timeline progression.',
+          ),
+          backgroundColor: const Color(0xFF004D40),
+        ),
+      );
+      return;
+    }
+
+    final autoMatch = _findAnatomicalMatch(initialBaseline);
+    if (autoMatch != null) {
+      _showAutoMatchDialog(autoMatch.$1, autoMatch.$2, isUrdu);
+    } else {
+      _showCustomComparisonPicker(isUrdu, initialBaseline);
+    }
+  }
+
+  void _showAutoMatchDialog(
+    ScanRecord baseline,
+    ScanRecord followUp,
+    bool isUrdu,
+  ) {
+    final locationName = baseline.anatomicalLocation ??
+        baseline.lesionTag ??
+        baseline.lesionName;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE0F2F1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.auto_mode_rounded,
+                        color: Color(0xFF004D40),
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isUrdu
+                                ? 'ایک ہی عضو کے اسکینز ملے'
+                                : 'Anatomical Match Detected',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF004D40),
+                            ),
+                          ),
+                          Text(
+                            isUrdu
+                                ? '$locationName کے لیے 2 تاریخوں کا ڈیٹا دستیاب ہے'
+                                : 'Found recurring scans for "$locationName"',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.black54,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF004D40),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.difference_outlined),
+                  label: Text(
+                    isUrdu
+                        ? 'ان 2 اسکینز کا فوری موازنہ کریں'
+                        : 'Compare Matched Scans',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => LesionProgressionPage(
+                          baselineScan: baseline,
+                          followUpScan: followUp,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF004D40),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Text(
+                    isUrdu
+                        ? 'دیگر اسکینز خود منتخب کریں'
+                        : 'Choose Different Scans',
+                  ),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _showCustomComparisonPicker(isUrdu, baseline);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showCustomComparisonPicker(
+    bool isUrdu, [
+    ScanRecord? preselectedBaseline,
+  ]) {
+    ScanRecord? selectedBaseline = preselectedBaseline ??
+        (_records.length > 1 ? _records.last : _records.first);
+    ScanRecord? selectedFollowUp =
+        _records.first.id != selectedBaseline.id ? _records.first : _records[1];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.78,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      isUrdu
+                          ? 'موازنے کے لیے دو اسکینز منتخب کریں'
+                          : 'Select 2 Scans to Compare',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF004D40),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isUrdu
+                          ? 'پہلا اسکین بطور بنیاد (Baseline) اور دوسرا بطور فالو اپ استعمال ہوگا'
+                          : 'First serves as baseline reference, second as follow-up evaluation',
+                      style: const TextStyle(fontSize: 11.5, color: Colors.black54),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 14),
+                    Expanded(
+                      child: ListView.separated(
+                        physics: const BouncingScrollPhysics(),
+                        itemCount: _records.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final item = _records[index];
+                          final isBaseline = selectedBaseline?.id == item.id;
+                          final isFollowUp = selectedFollowUp?.id == item.id;
+
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: isBaseline || isFollowUp
+                                  ? const Color(0xFFE0F2F1)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isBaseline || isFollowUp
+                                    ? const Color(0xFF00796B)
+                                    : const Color(0xFFE0E0E0),
+                                width: isBaseline || isFollowUp ? 1.5 : 1.0,
+                              ),
+                            ),
+                            child: ListTile(
+                              leading: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: item.thumbnailPath.isNotEmpty &&
+                                        File(item.thumbnailPath).existsSync()
+                                    ? Image.file(
+                                        File(item.thumbnailPath),
+                                        width: 44,
+                                        height: 44,
+                                        fit: BoxFit.cover,
+                                      )
+                                    : Container(
+                                        width: 44,
+                                        height: 44,
+                                        color: const Color(0xFFE0F2F1),
+                                        child: const Icon(
+                                          Icons.healing_rounded,
+                                          color: Color(0xFF004D40),
+                                          size: 20,
+                                        ),
+                                      ),
+                              ),
+                              title: Text(
+                                item.lesionName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${item.dateTime.day}/${item.dateTime.month}/${item.dateTime.year} • ${item.anatomicalLocation ?? "Unspecified site"}',
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ChoiceChip(
+                                    label: Text(
+                                      isUrdu ? 'بنیاد' : 'Baseline',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: isBaseline
+                                            ? Colors.white
+                                            : Colors.black87,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    selected: isBaseline,
+                                    selectedColor: const Color(0xFF004D40),
+                                    onSelected: (val) {
+                                      if (val) {
+                                        setModalState(() {
+                                          selectedBaseline = item;
+                                          if (selectedFollowUp?.id == item.id) {
+                                            selectedFollowUp = _records.firstWhere(
+                                              (r) => r.id != item.id,
+                                              orElse: () => _records.first,
+                                            );
+                                          }
+                                        });
+                                      }
+                                    },
+                                  ),
+                                  const SizedBox(width: 6),
+                                  ChoiceChip(
+                                    label: Text(
+                                      isUrdu ? 'فالو اپ' : 'Follow-up',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: isFollowUp
+                                            ? Colors.white
+                                            : Colors.black87,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    selected: isFollowUp,
+                                    selectedColor: const Color(0xFF00796B),
+                                    onSelected: (val) {
+                                      if (val) {
+                                        setModalState(() {
+                                          selectedFollowUp = item;
+                                          if (selectedBaseline?.id == item.id) {
+                                            selectedBaseline = _records.firstWhere(
+                                              (r) => r.id != item.id,
+                                              orElse: () => _records.last,
+                                            );
+                                          }
+                                        });
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF004D40),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: selectedBaseline != null &&
+                              selectedFollowUp != null &&
+                              selectedBaseline!.id != selectedFollowUp!.id
+                          ? () {
+                              Navigator.of(ctx).pop();
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => LesionProgressionPage(
+                                    baselineScan: selectedBaseline!,
+                                    followUpScan: selectedFollowUp!,
+                                  ),
+                                ),
+                              );
+                            }
+                          : null,
+                      child: Text(
+                        isUrdu ? 'موازنہ شروع کریں' : 'Launch Timeline Comparison',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showDetailBottomSheet(ScanRecord record) {
@@ -205,35 +645,25 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
-                  if (isHighRisk) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFEBEE),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFEF9A9A)),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            color: Color(0xFFC62828),
-                            size: 22,
-                          ),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Emergency Notice: High-risk morphology detected. Expedited evaluation by a board-certified dermatologist is recommended.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFFB71C1C),
-                                fontWeight: FontWeight.w600,
-                              ),
+                  if (EmergencyRedFlagBanner.isHighRiskSeverity(
+                    riskLevel: record.riskLevel,
+                    conditionName: record.lesionName,
+                    confidence: record.confidenceScore,
+                  )) ...[
+                    EmergencyRedFlagBanner(
+                      isUrdu: isUrdu,
+                      clinics: record.recommendedClinics,
+                      onFindTertiaryHospital: () {
+                        Navigator.of(ctx).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => NearbyClinicsPage(
+                              cityName: detectedCity,
+                              clinics: allClinics,
                             ),
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -416,6 +846,39 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
                       ),
                     ),
                     const SizedBox(height: 14),
+                  ],
+                  if (_records.length >= 2) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF004D40),
+                          side: const BorderSide(
+                            color: Color(0xFF00796B),
+                            width: 1.3,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        icon: const Icon(Icons.difference_outlined, size: 18),
+                        label: Text(
+                          isUrdu
+                              ? 'دوسرے اسکین کے ساتھ ارتقائی موازنہ کریں'
+                              : 'Compare Progression with Another Scan',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          _openProgressionComparison(
+                            isUrdu,
+                            initialBaseline: record,
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                   ],
                   Row(
                     children: [
@@ -735,6 +1198,14 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
                 ],
               ),
               actions: [
+                if (_records.length >= 2)
+                  IconButton(
+                    icon: const Icon(Icons.difference_outlined),
+                    tooltip: isUrdu
+                        ? 'ارتقائی موازنہ کریں'
+                        : 'Compare Lesion Progression',
+                    onPressed: () => _openProgressionComparison(isUrdu),
+                  ),
                 IconButton(
                   icon: const Icon(Icons.refresh_rounded),
                   tooltip: isUrdu ? 'تازہ کریں' : 'Refresh Records',
@@ -756,10 +1227,103 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
                       physics: const AlwaysScrollableScrollPhysics(
                         parent: BouncingScrollPhysics(),
                       ),
-                      itemCount: _records.length,
+                      itemCount: _records.length >= 2
+                          ? _records.length + 1
+                          : _records.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
-                        final record = _records[index];
+                        if (_records.length >= 2 && index == 0) {
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 4),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF004D40), Color(0xFF00695C)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF004D40)
+                                      .withValues(alpha: 0.2),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.15),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.difference_outlined,
+                                    color: Colors.white,
+                                    size: 22,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isUrdu
+                                            ? 'زخم کا ارتقائی موازنہ'
+                                            : 'Compare Lesion Progression',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        isUrdu
+                                            ? 'سائز، رنگ اور شکل میں تبدیلیوں کی مانیٹرنگ'
+                                            : 'Side-by-side ABCDE comparative timeline',
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: const Color(0xFF004D40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  onPressed: () =>
+                                      _openProgressionComparison(isUrdu),
+                                  child: Text(
+                                    isUrdu ? 'موازنہ' : 'Compare',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+
+                        final record = _records[
+                            _records.length >= 2 ? index - 1 : index];
                         final riskColor = _getRiskColor(record.riskLevel);
                         final riskBgColor = _getRiskBgColor(record.riskLevel);
 
@@ -839,6 +1403,36 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
                                               color: Colors.black54,
                                             ),
                                           ),
+                                          if (record.anatomicalLocation !=
+                                                  null &&
+                                              record.anatomicalLocation!
+                                                  .isNotEmpty) ...[
+                                            const SizedBox(height: 3),
+                                            Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.location_on_outlined,
+                                                  size: 13,
+                                                  color: Color(0xFF00796B),
+                                                ),
+                                                const SizedBox(width: 3),
+                                                Expanded(
+                                                  child: Text(
+                                                    record.anatomicalLocation!,
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: Color(0xFF00796B),
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ),
@@ -932,8 +1526,8 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
             const SizedBox(height: 8),
             Text(
               isUrdu
-                  ? 'میڈی اسکین اے آئی کے تجزیہ کردہ تمام اسکینز یہاں آپ کی ڈیوائس پر محفوظ ہوں گے۔'
-                  : 'Captured skin lesions analyzed by MediScan AI will be safely archived here on your device.',
+                  ? 'میڈی اے آئی کے تجزیہ کردہ تمام اسکینز یہاں آپ کی ڈیوائس پر محفوظ ہوں گے۔'
+                  : 'Captured skin lesions analyzed by MediAI will be safely archived here on your device.',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 13, color: Colors.black54),
             ),

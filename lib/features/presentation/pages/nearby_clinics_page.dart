@@ -43,9 +43,8 @@ class _NearbyClinicsPageState extends State<NearbyClinicsPage> {
 
     if (widget.clinics != null && widget.clinics!.isNotEmpty) {
       _allClinics = List<ClinicRecommendation>.from(widget.clinics!);
-    } else {
-      _loadNearbyClinics(radiusMeters: 25000);
     }
+    _loadNearbyClinics(radiusMeters: 25000);
   }
 
   Future<void> _loadNearbyClinics({double radiusMeters = 25000}) async {
@@ -83,13 +82,22 @@ class _NearbyClinicsPageState extends State<NearbyClinicsPage> {
           });
         }
       } else {
+        // Instant offline fallback using central reference
+        final results = ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
         if (mounted) {
-          setState(() => _isLoading = false);
+          setState(() {
+            _allClinics = results;
+            _isLoading = false;
+          });
         }
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _isLoading = false);
+        final results = ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
+        setState(() {
+          _allClinics = results;
+          _isLoading = false;
+        });
       }
     }
   }

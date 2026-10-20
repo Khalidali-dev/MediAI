@@ -7,11 +7,18 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mediscanai/core/services/locale_service.dart';
 
+import '../../../core/models/triage_draft_model.dart';
+import '../../../core/services/triage_draft_storage.dart';
 import '../../domain/domain.dart';
 import '../presentation.dart';
 
 class SkinTriagePage extends StatefulWidget {
   const SkinTriagePage({super.key});
+
+  static Future<bool> showClinicalCroppingGuidanceDialog(
+    BuildContext context, {
+    bool isUrdu = false,
+  }) => _SkinTriagePageState.showClinicalCroppingGuidanceDialog(context, isUrdu: isUrdu);
 
   @override
   State<SkinTriagePage> createState() => _SkinTriagePageState();
@@ -22,15 +29,34 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
     text: '',
   );
   final TextEditingController _medicationController = TextEditingController();
+  final TextEditingController _lesionTagController = TextEditingController();
 
   final ImagePicker _picker = ImagePicker();
   String? _selectedImagePath;
   String _selectedLanguage = 'en';
+  String? _selectedAnatomicalLocation;
+  List<TriageDraft> _localDrafts = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDrafts();
+  }
+
+  Future<void> _loadDrafts() async {
+    final drafts = await TriageDraftStorage.getAllDrafts();
+    if (mounted) {
+      setState(() {
+        _localDrafts = drafts;
+      });
+    }
+  }
 
   @override
   void dispose() {
     _symptomsController.dispose();
     _medicationController.dispose();
+    _lesionTagController.dispose();
 
     super.dispose();
   }
@@ -57,44 +83,53 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
 
       final croppedFile = await ImageCropper().cropImage(
         sourcePath: picked.path,
+        maxWidth: 300,
+        maxHeight: 300,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
         uiSettings: [
           AndroidUiSettings(
             toolbarTitle: isUrdu
                 ? 'جلد کے نشان کا فریم (1:1)'
-                : 'Clinical Lesion Cropper (1:1 Target)',
+                : 'Clinical Lesion Cropper (1:1 Square)',
             toolbarColor: const Color(0xFF004D40),
             toolbarWidgetColor: Colors.white,
             activeControlsWidgetColor: const Color(0xFF00796B),
             initAspectRatio: CropAspectRatioPreset.square,
-            lockAspectRatio: false,
+            lockAspectRatio: true,
             aspectRatioPresets: [
               CropAspectRatioPreset.square,
-              CropAspectRatioPreset.original,
-              CropAspectRatioPreset.ratio4x3,
             ],
             cropGridColor: const Color(0xFF80CBC4),
             cropFrameColor: const Color(0xFF00796B),
             cropGridRowCount: 2,
             cropGridColumnCount: 2,
+            hideBottomControls: false,
           ),
           IOSUiSettings(
             title: isUrdu
                 ? 'جلد کے نشان کا فریم (1:1)'
-                : 'Clinical Lesion Cropper (1:1 Target)',
+                : 'Clinical Lesion Cropper (1:1 Square)',
             aspectRatioPresets: [
               CropAspectRatioPreset.square,
-              CropAspectRatioPreset.original,
-              CropAspectRatioPreset.ratio4x3,
             ],
+            aspectRatioLockEnabled: true,
+            resetAspectRatioEnabled: false,
           ),
         ],
       );
 
       if (croppedFile != null) {
+        debugPrint("Inference Input Path: ${croppedFile.path}");
         setState(() => _selectedImagePath = croppedFile.path);
         if (!mounted) return;
         context.read<TriageBloc>().add(
-          PickAndAnalyzeImage(imagePath: croppedFile.path),
+          PickAndAnalyzeImage(
+            imagePath: croppedFile.path,
+            anatomicalLocation: _selectedAnatomicalLocation,
+            lesionTag: _lesionTagController.text.trim().isEmpty
+                ? null
+                : _lesionTagController.text.trim(),
+          ),
         );
       } else {
         if (!mounted) return;
@@ -120,7 +155,12 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
   Future<bool> _showClinicalCroppingGuidanceDialog(
     BuildContext context,
     bool isUrdu,
-  ) async {
+  ) => showClinicalCroppingGuidanceDialog(context, isUrdu: isUrdu);
+
+  static Future<bool> showClinicalCroppingGuidanceDialog(
+    BuildContext context, {
+    bool isUrdu = false,
+  }) async {
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -136,134 +176,137 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
             ),
             child: SafeArea(
               top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE0F2F1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.crop_square_rounded,
-                          color: Color(0xFF004D40),
-                          size: 24,
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isUrdu
-                                  ? 'کلینیکل فریم رہنمائی'
-                                  : 'Clinical Framing Guidance',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF004D40),
-                              ),
-                            ),
-                            Text(
-                              isUrdu ? 'بہترین تشخیصی درستگی کے لیے ہدایات' : 'Target only the lesion for accurate AI triage',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Colors.black54,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF7F9FA),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE0E0E0)),
                     ),
-                    child: Column(
+                    const SizedBox(height: 16),
+                    Row(
                       children: [
-                        _buildInstructionRow(
-                          icon: Icons.filter_center_focus_rounded,
-                          title: isUrdu
-                              ? '1:1 مربع تناسب'
-                              : '1:1 Square Target',
-                          desc: isUrdu
-                              ? 'میڈی اسکین اے آئی کے مطابق نشان کو درمیان میں 1:1 فریم کریں۔'
-                              : 'Recommended default for MediScan AI 224x224 neural model.',
-                          isUrdu: isUrdu,
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE0F2F1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.crop_square_rounded,
+                            color: Color(0xFF004D40),
+                            size: 24,
+                          ),
                         ),
-                        const Divider(height: 16),
-                        _buildInstructionRow(
-                          icon: Icons.blur_off_rounded,
-                          title: isUrdu ? 'صرف متاثرہ حصہ' : 'Isolate Lesion',
-                          desc: isUrdu
-                              ? 'کپڑے، بال اور غیر متعلقہ پس منظر فریم سے خارج رکھیں۔'
-                              : 'Exclude clothing, shadows, and surrounding background objects.',
-                          isUrdu: isUrdu,
-                        ),
-                        const Divider(height: 16),
-                        _buildInstructionRow(
-                          icon: Icons.cloud_done_outlined,
-                          title: isUrdu
-                              ? 'محفوظ آرکائیو'
-                              : 'Original Preserved',
-                          desc: isUrdu
-                              ? 'مکمل اصلی تصویر پس منظر میں کلاؤڈ پر محفوظ کی جا رہی ہے۔'
-                              : 'Full-resolution uncropped original is uploaded in background.',
-                          isUrdu: isUrdu,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isUrdu
+                                    ? 'طبی رہنمائی برائے تصویر'
+                                    : 'Clinical Framing Guidance',
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF004D40),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                isUrdu
+                                    ? 'درست تشخیص کے لیے صرف داغ کو فریم میں رکھیں'
+                                    : 'Target only the lesion for accurate AI triage',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF004D40),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF7F9FA),
                         borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE0E0E0)),
+                      ),
+                      child: Column(
+                        children: [
+                          _buildInstructionRow(
+                            icon: Icons.filter_center_focus_rounded,
+                            title: isUrdu
+                                ? 'مربع فریم (300x300)'
+                                : '1:1 Square Target (300x300)',
+                            desc: isUrdu
+                                ? 'بہتر نتائج کے لیے داغ کو مربع فریم کے بالکل درمیان میں رکھیں۔'
+                                : 'Center the lesion inside a 1:1 square frame for optimal clinical triage.',
+                          ),
+                          const Divider(height: 16),
+                          _buildInstructionRow(
+                            icon: Icons.blur_off_rounded,
+                            title: isUrdu ? 'صرف داغ کا انتخاب' : 'Isolate Lesion',
+                            desc: isUrdu
+                                ? 'کپڑے، سایہ اور ارد گرد کی اشیاء فریم سے باہر رکھیں۔'
+                                : 'Exclude clothing, shadows, and surrounding background objects.',
+                          ),
+                          const Divider(height: 16),
+                          _buildInstructionRow(
+                            icon: Icons.cloud_done_outlined,
+                            title: isUrdu ? 'اصل تصویر محفوظ رہے گی' : 'Original Preserved',
+                            desc: isUrdu
+                                ? 'مکمل تصویر آپ کے میڈیکل ریکارڈ کے لیے محفوظ رہے گی۔'
+                                : 'Full-resolution uncropped original is preserved in records.',
+                          ),
+                        ],
                       ),
                     ),
-                    icon: const Icon(Icons.crop_rounded),
-                    label: Text(
-                      isUrdu ? 'فریم اور کراپ کریں' : 'Adjust & Crop Lesion',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.bold,
+                    const SizedBox(height: 20),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF004D40),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.crop_rounded),
+                      label: Text(
+                        isUrdu
+                            ? 'داغ کو ایڈجسٹ اور کروپ کریں'
+                            : 'Adjust & Crop Lesion',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                    ),
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: Text(
+                        isUrdu ? 'منسوخ کریں' : 'Cancel',
+                        style: const TextStyle(color: Colors.grey),
                       ),
                     ),
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                  ),
-                  const SizedBox(height: 6),
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    child: Text(
-                      isUrdu ? 'منسوخ کریں' : 'Cancel',
-                      style: const TextStyle(color: Colors.grey),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -273,11 +316,10 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
     return result ?? false;
   }
 
-  Widget _buildInstructionRow({
+  static Widget _buildInstructionRow({
     required IconData icon,
     required String title,
     required String desc,
-    required bool isUrdu,
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,7 +382,7 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isUrdu ? 'میڈی اسکین AI' : 'MediScan AI',
+                          isUrdu ? 'میڈی اے آئی' : 'MediAI',
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
@@ -349,8 +391,8 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
                         ),
                         Text(
                           isUrdu
-                              ? 'مصنوعی ذہانت پر مبنی کلینیکل فیصلہ سازی'
-                              : 'AI-Powered Clinical Decision Support',
+                              ? 'ایج-AI جلد کا معائنہ اور بائیو سینسر ٹیلی میٹری'
+                              : 'Edge-AI Dermatology & Telemetry',
                           style: const TextStyle(
                             fontSize: 10,
                             color: Colors.white70,
@@ -363,7 +405,6 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
                 ],
               ),
               actions: [
-                _buildLanguageToggle(),
                 IconButton(
                   icon: const Icon(Icons.refresh),
                   tooltip: isUrdu ? 'ری سیٹ کریں' : 'Reset Triage',
@@ -377,40 +418,50 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
             body: BlocConsumer<TriageBloc, TriageState>(
               listener: (context, state) {
                 if (state is TriageFailure) {
+                  _loadDrafts();
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(state.message),
-                      backgroundColor: Colors.red.shade800,
+                      backgroundColor: state.message.contains('Offline Mode')
+                          ? const Color(0xFFD97706)
+                          : Colors.red.shade800,
+                    ),
+                  );
+                } else if (state is TriageSkinAnalyzed) {
+                  _loadDrafts();
+                  final skin = state.skinAnalysis;
+                  context.read<ClinicalSessionBloc>().add(
+                    AttachSkinScanResult(
+                      SkinScanResult(
+                        imagePath: skin.imagePath,
+                        conditionName: skin.conditionName,
+                        confidence: skin.confidence,
+                        severity: skin.effectiveRiskLevel,
+                        lesionType: skin.taxonomy.plainVernacularEn.isNotEmpty
+                            ? skin.taxonomy.plainVernacularEn
+                            : skin.conditionName,
+                        scannedAt: DateTime.now(),
+                        entity: skin,
+                      ),
+                    ),
+                  );
+                } else if (state is TriageSuccess) {
+                  _loadDrafts();
+                  context.read<ClinicalSessionBloc>().add(
+                    SynthesizeUnifiedReport(
+                      symptoms: state.summary.symptoms,
+                      medication: state.summary.medication,
+                      triageSummary: state.summary,
                     ),
                   );
                 }
               },
               builder: (context, state) {
-                final isVerifying = state is TriageVerifyingSkin;
                 final isAnalyzing = state is TriageAnalyzingSkin;
                 final isGenerating = state is TriageGeneratingGenUi;
 
-                final SkinVerificationResult? rejectedResult = switch (state) {
-                  TriageSkinRejected r => r.verificationResult,
-                  _ => null,
-                };
-
-                final SkinVerificationResult? verifiedResult = switch (state) {
-                  TriageSkinAnalyzed s => s.verificationResult,
-                  _ => null,
-                };
-
                 final SkinAnalysisEntity? skinAnalysis = switch (state) {
                   TriageSkinAnalyzed s => s.skinAnalysis,
-                  TriageSkinRejected r => SkinAnalysisEntity(
-                    conditionName:
-                        'Invalid Capture: Non-Skin / ${r.verificationResult.detectedObject}',
-                    confidence: 0.0,
-                    rawProbabilities: {'Invalid Surface': 1.0},
-                    isHighRisk: false,
-                    imagePath: r.imagePath,
-                    explanation: r.verificationResult.rejectionReasonEn,
-                  ),
                   TriageGeneratingGenUi g => g.skinAnalysis,
                   TriageSuccess s => s.summary.skinAnalysis,
                   _ => null,
@@ -420,16 +471,125 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
 
                 return SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Cross-Feature Clinical Session: Attached Vitals Banner
+                      BlocBuilder<ClinicalSessionBloc, ClinicalSessionState>(
+                        builder: (context, session) {
+                          if (session.isVitalsAttached &&
+                              session.vitals != null &&
+                              session.vitals!.isValid) {
+                            final v = session.vitals!;
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 14),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF00382E).withValues(alpha: 0.85),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: const Color(0xFF00BFA5),
+                                  width: 1.2,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF004D40).withValues(alpha: 0.3),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(7),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFF004D40),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.monitor_heart,
+                                      color: Color(0xFF64FFDA),
+                                      size: 18,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                isUrdu
+                                                    ? 'طبی وائٹلز منسلک ہیں'
+                                                    : 'Hemodynamic Baseline Attached',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFF69F0AE),
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF004D40),
+                                                borderRadius: BorderRadius.circular(6),
+                                                border: Border.all(
+                                                  color: const Color(0xFF00E676),
+                                                  width: 0.6,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                'Captured ${v.formattedCaptureTime}',
+                                                style: const TextStyle(
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFF69F0AE),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          'Pulse: ${v.heartRate} BPM • SpO₂: ${v.spo2}% • Temp: ${v.temperature.toStringAsFixed(1)}°C',
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: Color(0xFFE0F2F1),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        },
+                      ),
+                      if (_localDrafts.isNotEmpty) ...[
+                        _buildOfflineDraftQueueSection(isUrdu),
+                        const SizedBox(height: 16),
+                      ],
                       _buildLesionCaptureCard(
                         isAnalyzing: isAnalyzing,
-                        isVerifying: isVerifying,
                         skinAnalysis: skinAnalysis,
-                        rejectedResult: rejectedResult,
-                        verifiedResult: verifiedResult,
                         isUrdu: isUrdu,
                       ),
                       const SizedBox(height: 16),
@@ -492,83 +652,9 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
     );
   }
 
-  Widget _buildLanguageToggle() {
-    final isUrdu = LocaleService.isUrdu;
-
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white30),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () {
-                setState(() => _selectedLanguage = 'en');
-                LocaleService.setLocale('en');
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: !isUrdu ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  'EN',
-                  style: TextStyle(
-                    color: !isUrdu ? const Color(0xFF004D40) : Colors.white70,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ),
-            ),
-            InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () {
-                setState(() => _selectedLanguage = 'ur');
-                LocaleService.setLocale('ur');
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: isUrdu ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  'اردو',
-                  style: TextStyle(
-                    color: isUrdu ? const Color(0xFF004D40) : Colors.white70,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildLesionCaptureCard({
     required bool isAnalyzing,
-    required bool isVerifying,
     required SkinAnalysisEntity? skinAnalysis,
-    required SkinVerificationResult? rejectedResult,
-    required SkinVerificationResult? verifiedResult,
     required bool isUrdu,
   }) {
     return Card(
@@ -595,109 +681,128 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
                     softWrap: true,
                   ),
                 ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8F5E9),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFA5D6A7)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.bolt_rounded,
+                        size: 12,
+                        color: Color(0xFF2E7D32),
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        isUrdu ? 'آف لائن' : 'Offline',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1B5E20),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
             if (_selectedImagePath != null &&
                 File(_selectedImagePath!).existsSync()) ...[
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
                 child: Image.file(
                   File(_selectedImagePath!),
-                  height: 180,
+                  height: 220,
                   width: double.infinity,
                   fit: BoxFit.cover,
                 ),
               ),
               const SizedBox(height: 12),
             ],
-            if (isVerifying) ...[
+            if (isAnalyzing) ...[
               Container(
-                width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+                  vertical: 14,
+                  horizontal: 16,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE0F2F1),
+                  color: const Color(0xFFF0FDF4),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFF80CBC4),
-                    width: 1.5,
-                  ),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
                 ),
-                child: Column(
+                child: Row(
                   children: [
-                    const LinearProgressIndicator(
-                      color: Color(0xFF00796B),
-                      backgroundColor: Colors.white70,
+                    const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Color(0xFF00796B),
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.security_rounded,
-                          size: 20,
-                          color: Color(0xFF004D40),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
                             isUrdu
-                                ? 'انسانی جلد کی تصدیق جاری ہے...'
-                                : 'Verifying Human Skin',
+                                ? 'طبی معائنہ اور فوری درجہ بندی جاری ہے...'
+                                : 'Analyzing lesion on-device...',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF004D40),
                             ),
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isUrdu
-                          ? 'چھت یا غیر جلدی اشیاء کے غلط الرٹس روکنے کے لیے پری اسکریننگ'
-                          : 'Pre-screening image with MediAi Multimodal to eliminate false alarms',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.black54,
+                          const SizedBox(height: 2),
+                          Text(
+                            isUrdu
+                                ? 'محفوظ آف لائن پروسیسنگ'
+                                : 'Fast offline clinical triage',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
                       ),
-                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
               ),
-            ] else if (isAnalyzing) ...[
-              const LinearProgressIndicator(color: Color(0xFF00796B)),
-              const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  isUrdu
-                      ? 'محفوظ پس منظر میں تصویری معائنے کا تجزیہ جاری ہے...'
-                      : 'Analyzing lesion imaging in secure background isolate...',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ),
             ] else ...[
+              PreCaptureGuidanceCard(isUrdu: isUrdu),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.photo_camera, size: 18),
-                      label: Text(isUrdu ? 'کیمرا' : 'Camera'),
-                      onPressed: () => _pickImage(ImageSource.camera),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.photo_camera, size: 18),
+                        label: Text(isUrdu ? 'کیمرا' : 'Camera'),
+                        onPressed: () => _pickImage(ImageSource.camera),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.photo_library, size: 18),
-                      label: Text(isUrdu ? 'گیلری' : 'Gallery'),
-                      onPressed: () => _pickImage(ImageSource.gallery),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.photo_library, size: 18),
+                        label: Text(isUrdu ? 'گیلری' : 'Gallery'),
+                        onPressed: () => _pickImage(ImageSource.gallery),
+                      ),
                     ),
                   ),
                 ],
@@ -705,573 +810,7 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
             ],
             if (skinAnalysis != null) ...[
               const Divider(height: 24),
-              if (verifiedResult != null && verifiedResult.isValidSkin) ...[
-                Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0F2F1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF80CBC4)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.verified_user_outlined,
-                        size: 15,
-                        color: Color(0xFF004D40),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        isUrdu
-                            ? 'انسانی تصویر کی تصدیق شدہ'
-                            : 'Human Subject Verified',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF004D40),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (skinAnalysis.conditionName.contains('Invalid Capture') ||
-                  rejectedResult != null) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.red.shade700, width: 2.0),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.red.shade900.withValues(alpha: 0.12),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Colors.red.shade100,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.cancel_outlined,
-                          color: Colors.red.shade900,
-                          size: 26,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    isUrdu
-                                        ? 'کوئی انسان نہیں ملا'
-                                        : 'No Human Detected',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.red.shade900,
-                                      letterSpacing: isUrdu ? 0.0 : 0.8,
-                                    ),
-                                    softWrap: true,
-                                  ),
-                                ),
-                                if (rejectedResult != null)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.red.shade200,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      rejectedResult.detectedObject,
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.red.shade900,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              isUrdu
-                                  ? (rejectedResult?.rejectionReasonUr ??
-                                        'شناخت شدہ: ${rejectedResult?.detectedObject ?? "غیر انسانی شے"}۔ برائے مہربانی متاثرہ فرد یا جلد کی تصویر لیں۔')
-                                  : (rejectedResult?.rejectionReasonEn ??
-                                        'Detected: ${rejectedResult?.detectedObject ?? "Inanimate object"}. Please take a photo showing a person or skin.'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.45,
-                                color: Colors.red.shade900,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              softWrap: true,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else if (skinAnalysis.conditionName.contains(
-                    'No Clear Lesion Detected',
-                  ) ||
-                  skinAnalysis.confidence < 0.75) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(15),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0FDF4),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: const Color(0xFFA7F3D0),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF047857).withValues(alpha: 0.08),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFD1FAE5),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.health_and_safety_outlined,
-                              color: Color(0xFF065F46),
-                              size: 26,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        isUrdu
-                                            ? 'طبی جانچ: محفوظ اور نارمل جلد'
-                                            : 'CLINICAL STATUS: REASSURING BASELINE',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.bold,
-                                          letterSpacing: isUrdu ? 0.0 : 0.8,
-                                          color: const Color(0xFF047857),
-                                        ),
-                                        softWrap: true,
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFD1FAE5),
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: const Color(0xFF6EE7B7),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        '${(skinAnalysis.confidence * 100).toStringAsFixed(1)}% Certainty',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF065F46),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  isUrdu ? 'کوئی واضح جلدی داغ یا تل نہیں ملا' : 'No Clear Lesion Detected / Healthy Skin',
-                                  style: TextStyle(
-                                    fontSize: isUrdu ? 15 : 14.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF064E3B),
-                                    height: 1.25,
-                                  ),
-                                  softWrap: true,
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  isUrdu
-                                      ? (skinAnalysis.explanation != null
-                                            ? 'طبی یقین کے ساتھ جلد پر کوئی نمایاں داغ، تل یا غیر معمولی ابھار نہیں پایا گیا۔ جلد کی سطح عام اور بے ضرر دکھائی دیتی ہے۔'
-                                            : 'طبی یقین کے ساتھ جلد پر کوئی نمایاں داغ یا تل نہیں پایا گیا۔')
-                                      : (skinAnalysis.explanation ??
-                                            'No distinct dermatological lesion or mole detected with clinical certainty. The scanned skin exhibits uniform, non-malignant characteristics.'),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    height: 1.45,
-                                    color: Color(0xFF065F46),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                  softWrap: true,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      ExpansionTile(
-                        title: Text(
-                          isUrdu
-                              ? 'امکانی تشخیصی تفصیلات (75% سے کم غیر حتمی امکانات)'
-                              : 'Model Probabilities (Below 75% Clinical Threshold)',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF047857),
-                          ),
-                        ),
-                        tilePadding: EdgeInsets.zero,
-                        children: skinAnalysis.rawProbabilities.entries.map((
-                          e,
-                        ) {
-                          final itemLayman =
-                              ClinicalTerminologyMapper.mapToLayman(e.key);
-
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: isUrdu
-                                          ? Text(
-                                              '${itemLayman.urdu} (${e.key})',
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            )
-                                          : Text(
-                                              '${itemLayman.english} (${e.key})',
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                    ),
-                                    Text(
-                                      '${(e.value * 100).toStringAsFixed(1)}%',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF065F46),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: e.value.clamp(0.0, 1.0),
-                                    backgroundColor: Colors.grey.shade200,
-                                    color: const Color(0xFF10B981),
-                                    minHeight: 4,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else ...[
-                Builder(
-                  builder: (context) {
-                    final laymanTerm = ClinicalTerminologyMapper.mapToLayman(
-                      skinAnalysis.conditionName,
-                    );
-                    final laymanTitle = isUrdu
-                        ? laymanTerm.urdu
-                        : laymanTerm.english;
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    isUrdu
-                                        ? 'ابتدائی تشخیص (مریض کے لیے عام فہم):'
-                                        : 'PRIMARY DIAGNOSIS (PATIENT VIEW):',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      letterSpacing: isUrdu ? 0.0 : 1.1,
-                                      fontWeight: FontWeight.bold,
-                                      color: skinAnalysis.isHighRisk
-                                          ? Colors.red
-                                          : Colors.teal,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    laymanTitle,
-                                    style: TextStyle(
-                                      fontSize: isUrdu ? 16.5 : 15.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.black87,
-                                      height: 1.25,
-                                    ),
-                                    softWrap: true,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  if (isUrdu) ...[
-                                    Row(
-                                      children: [
-                                        Text(
-                                          'طبی اصطلاح: ',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: Colors.grey.shade600,
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: Directionality(
-                                            textDirection: TextDirection.ltr,
-                                            child: Text(
-                                              skinAnalysis.conditionName,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: Colors.grey.shade700,
-                                                fontStyle: FontStyle.italic,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ] else ...[
-                                    Text(
-                                      'Scientific: ${skinAnalysis.conditionName}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey.shade600,
-                                        fontStyle: FontStyle.italic,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: skinAnalysis.isHighRisk
-                                    ? Colors.red.shade50
-                                    : Colors.teal.shade50,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: skinAnalysis.isHighRisk
-                                      ? Colors.red.shade300
-                                      : Colors.teal.shade300,
-                                ),
-                              ),
-                              child: isUrdu
-                                  ? Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Directionality(
-                                          textDirection: TextDirection.ltr,
-                                          child: Text(
-                                            '${(skinAnalysis.confidence * 100).toStringAsFixed(1)}%',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              color: skinAnalysis.isHighRisk
-                                                  ? Colors.red.shade900
-                                                  : Colors.teal.shade900,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          'یقینی شرح',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
-                                            color: skinAnalysis.isHighRisk
-                                                ? Colors.red.shade900
-                                                : Colors.teal.shade900,
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : Text(
-                                      '${(skinAnalysis.confidence * 100).toStringAsFixed(1)}% Confidence',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: skinAnalysis.isHighRisk
-                                            ? Colors.red.shade900
-                                            : Colors.teal.shade900,
-                                      ),
-                                    ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        ExpansionTile(
-                          title: Text(
-                            isUrdu
-                                ? 'امکانی تشخیصی تفصیلات (دیگر امکانات)'
-                                : 'Differential Diagnosis Probabilities',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          tilePadding: EdgeInsets.zero,
-                          children: skinAnalysis.rawProbabilities.entries.map((
-                            e,
-                          ) {
-                            final itemLayman =
-                                ClinicalTerminologyMapper.mapToLayman(e.key);
-
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 3),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: isUrdu
-                                            ? Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: Text(
-                                                      itemLayman.urdu,
-                                                      style: const TextStyle(
-                                                        fontSize: 11.5,
-                                                        fontWeight:
-                                                            FontWeight.w500,
-                                                      ),
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  Directionality(
-                                                    textDirection:
-                                                        TextDirection.ltr,
-                                                    child: Text(
-                                                      '(${e.key})',
-                                                      style: TextStyle(
-                                                        fontSize: 10.5,
-                                                        color: Colors
-                                                            .grey
-                                                            .shade600,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              )
-                                            : Text(
-                                                '${itemLayman.english} (${e.key})',
-                                                style: const TextStyle(
-                                                  fontSize: 11.5,
-                                                ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Directionality(
-                                        textDirection: TextDirection.ltr,
-                                        child: Text(
-                                          '${(e.value * 100).toStringAsFixed(1)}%',
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: LinearProgressIndicator(
-                                      value: e.value.clamp(0.0, 1.0),
-                                      backgroundColor: Colors.grey.shade200,
-                                      color:
-                                          e.key.toLowerCase().contains(
-                                            'melanoma',
-                                          )
-                                          ? Colors.red
-                                          : const Color(0xFF00796B),
-                                      minHeight: 5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
+              _buildSingleDiagnosisCard(skinAnalysis, isUrdu),
             ],
           ],
         ),
@@ -1279,7 +818,30 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
     );
   }
 
+  Widget _buildSingleDiagnosisCard(
+    SkinAnalysisEntity skinAnalysis,
+    bool isUrdu,
+  ) {
+    return SingleDiagnosisCard(
+      skinAnalysis: skinAnalysis,
+      isUrdu: isUrdu,
+      onRetakePhoto: () => _pickImage(ImageSource.camera),
+    );
+  }
+
   Widget _buildClinicalInputsCard(bool isReadOnly, bool isUrdu) {
+    const locations = [
+      ('Left Arm', 'بایاں بازو'),
+      ('Right Arm', 'دایاں بازو'),
+      ('Face & Lips', 'چہرہ اور ہونٹ'),
+      ('Neck', 'گردن'),
+      ('Chest', 'سینہ'),
+      ('Back', 'کمر'),
+      ('Left Leg', 'بائیں ٹانگ'),
+      ('Right Leg', 'دائیں ٹانگ'),
+      ('Other Area', 'دیگر حصہ'),
+    ];
+
     return Card(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1290,13 +852,90 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
           children: [
             Row(
               children: [
+                const Icon(Icons.location_on_outlined, color: Color(0xFF00796B)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isUrdu
+                      ? 'نشان جسم کے کس حصے پر ہے؟'
+                      : 'Where is the spot on your body?',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14.5,
+                    ),
+                    softWrap: true,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: locations.map((loc) {
+                final isSelected = _selectedAnatomicalLocation == loc.$1;
+                return ChoiceChip(
+                  label: Text(isUrdu ? loc.$2 : loc.$1),
+                  selected: isSelected,
+                  selectedColor: const Color(0xFF0F5132),
+                  backgroundColor: Colors.white,
+                  checkmarkColor: Colors.white,
+                  labelStyle: TextStyle(
+                    color: isSelected ? Colors.white : Colors.black87,
+                    fontWeight:
+                        isSelected ? FontWeight.bold : FontWeight.w500,
+                    fontSize: 12.5,
+                  ),
+                  side: BorderSide(
+                    color: isSelected
+                        ? const Color(0xFF0F5132)
+                        : const Color(0xFFD1D5DB),
+                    width: 1.2,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  onSelected: isReadOnly
+                      ? null
+                      : (selected) {
+                          setState(() {
+                            _selectedAnatomicalLocation =
+                                selected ? loc.$1 : null;
+                          });
+                        },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _lesionTagController,
+              enabled: !isReadOnly,
+              decoration: InputDecoration(
+                labelText: isUrdu
+                    ? 'نشان کا نام یا یاد دہانی (اختیاری)'
+                    : 'Spot Note / Label (Optional)',
+                hintText: isUrdu
+                    ? 'نشان کا نام یا یاد دہانی درج کریں...'
+                    : 'e.g. Arm spot, upper back mole...',
+                prefixIcon: const Icon(
+                  Icons.label_outline,
+                  color: Color(0xFF00796B),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
                 const Icon(Icons.notes_rounded, color: Color(0xFF00796B)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     isUrdu
-                        ? 'مریض کی علامات اور ادویات کی تفصیل'
-                        : 'Clinical Context & Active Medications',
+                        ? 'علامات اور ادویات'
+                        : 'Your Symptoms & Medicines',
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14.5,
@@ -1310,13 +949,14 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
             TextField(
               controller: _symptomsController,
               maxLines: 3,
+              enabled: !isReadOnly,
               decoration: InputDecoration(
                 labelText: isUrdu
-                    ? 'علامات اور کیفیت کی تفصیل'
-                    : 'Patient Symptoms & Evolution',
+                    ? 'کیفیت اور علامات'
+                    : 'Symptoms',
                 hintText: isUrdu
-                    ? 'تل کے سائز، رنگ، خارش یا خون آنے کی تفصیل درج کریں...'
-                    : 'Enter duration, changes in shape/color, itchiness...',
+                    ? 'کیفیت لکھیں (مثلاً 3 دن سے شدید خارش، جلن، یا پھیلنا)'
+                    : 'Describe what you feel (e.g. severe itching since 3 days, burning, spreading)',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1325,13 +965,14 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
             const SizedBox(height: 12),
             TextField(
               controller: _medicationController,
+              enabled: !isReadOnly,
               decoration: InputDecoration(
                 labelText: isUrdu
-                    ? 'زیر استعمال ادویات (حفاظتی جانچ)'
-                    : 'Active Medication (Safety Check)',
+                    ? 'فی الوقت استعمال ہونے والی دوائیاں'
+                    : 'Any creams or medicines',
                 hintText: isUrdu
-                    ? 'مثلاً بروفن / آئیبوپروفین یا کوئی اور دوا'
-                    : 'e.g. Ibuprofen, Metformin, Warfarin',
+                    ? 'فی الوقت استعمال ہونے والی کوئی کریم یا دوائی'
+                    : 'Any creams or medicines you are using currently',
                 prefixIcon: const Icon(Icons.medication_outlined),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -1344,38 +985,256 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
     );
   }
 
+  Widget _buildOfflineDraftQueueSection(bool isUrdu) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.cloud_off_rounded,
+                color: Color(0xFFD97706),
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isUrdu
+                      ? 'آف لائن ڈرافٹ قطار (${_localDrafts.length})'
+                      : 'Offline Triage Draft Queue (${_localDrafts.length})',
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isUrdu
+                ? 'انٹرنیٹ نہ ہونے پر محفوظ کی گئی تصاویر۔ دوبارہ ٹرائیج کے لیے ایک ٹیپ کریں۔'
+                : 'Scans captured while offline. Tap to analyze immediately once connected.',
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFFB45309)),
+          ),
+          const SizedBox(height: 12),
+          ..._localDrafts.map((draft) {
+            final hasFile = File(draft.imagePath).existsSync();
+            final dateStr =
+                '${draft.createdAt.day}/${draft.createdAt.month} ${draft.createdAt.hour.toString().padLeft(2, '0')}:${draft.createdAt.minute.toString().padLeft(2, '0')}';
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: hasFile
+                        ? Image.file(
+                            File(draft.imagePath),
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                          )
+                        : Container(
+                            width: 48,
+                            height: 48,
+                            color: Colors.grey.shade200,
+                            child: const Icon(
+                              Icons.broken_image,
+                              size: 24,
+                              color: Colors.grey,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          draft.lesionTag ??
+                              (draft.anatomicalLocation != null
+                                  ? draft.anatomicalLocation!
+                                  : (isUrdu
+                                        ? 'غیر نامزد نشان'
+                                        : 'Unlabeled Lesion')),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1F2937),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Text(
+                              dateStr,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                            if (draft.anatomicalLocation != null) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE0F2F1),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  draft.anatomicalLocation!,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: Color(0xFF004D40),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00796B),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      textStyle: const TextStyle(fontSize: 11.5),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _selectedImagePath = draft.imagePath;
+                        if (draft.anatomicalLocation != null) {
+                          _selectedAnatomicalLocation =
+                              draft.anatomicalLocation;
+                        }
+                        if (draft.lesionTag != null) {
+                          _lesionTagController.text = draft.lesionTag!;
+                        }
+                        if (draft.symptoms != null &&
+                            draft.symptoms!.isNotEmpty) {
+                          _symptomsController.text = draft.symptoms!;
+                        }
+                        if (draft.medication != null &&
+                            draft.medication!.isNotEmpty) {
+                          _medicationController.text = draft.medication!;
+                        }
+                      });
+                      context.read<TriageBloc>().add(
+                        PickAndAnalyzeImage(
+                          imagePath: draft.imagePath,
+                          anatomicalLocation: draft.anatomicalLocation,
+                          lesionTag: draft.lesionTag,
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.bolt_rounded, size: 14),
+                    label: Text(isUrdu ? 'تجزیہ' : 'Analyze'),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    icon: Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Colors.red.shade400,
+                    ),
+                    onPressed: () async {
+                      await TriageDraftStorage.deleteDraft(draft.id);
+                      await _loadDrafts();
+                    },
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   Widget _buildOrchestrationAction(
     bool isGenerating,
     SkinAnalysisEntity? skinAnalysis,
     bool hasReport,
     bool isUrdu,
   ) {
-    final bool isInvalidImage =
-        skinAnalysis?.conditionName.contains('Invalid Capture') ?? false;
-    final bool isActionDisabled =
-        isGenerating || skinAnalysis == null || isInvalidImage;
+    final currentAnalysis = skinAnalysis;
+    // The report generation button MUST be fully enabled whenever:
+    // 1. The scan is NOT "Invalid" or "Rejected" (not non_skin, not universalInconclusive, not inconclusiveRescan)
+    // 2. The state is either Primary Diagnosis (high confidence) OR Differential Assessment (Top-3 conditions present)
+    // 3. A body location chip is selected (e.g., "Right Arm" is active).
+    final bool isEligibleTriageState = currentAnalysis != null &&
+        !currentAnalysis.isNonSkin &&
+        !currentAnalysis.isInconclusive &&
+        currentAnalysis.predictedLabel != 'non_skin' &&
+        (currentAnalysis.isHighConfidenceLesion ||
+            currentAnalysis.isDifferentialAssessment ||
+            (currentAnalysis.tier == TriageTier.highConfidenceLesion &&
+                currentAnalysis.topPredictions.isNotEmpty));
 
-    final label = isGenerating
+    final bool isLocationSelected = _selectedAnatomicalLocation != null &&
+        _selectedAnatomicalLocation!.trim().isNotEmpty;
+
+    final bool canGenerateReport = isEligibleTriageState && isLocationSelected;
+    final bool isActionDisabled = isGenerating || !canGenerateReport;
+
+    final String label = isGenerating
         ? (isUrdu
               ? 'طبی رپورٹ تیار کی جا رہی ہے...'
               : 'Synthesizing Clinical Report...')
-        : (skinAnalysis == null
+        : (currentAnalysis == null
               ? (isUrdu
                     ? 'ٹرائیج شروع کرنے کے لیے تصویر منتخب کریں'
                     : 'Scan Lesion to Enable Triage')
-              : (isInvalidImage
+              : (!isEligibleTriageState
                     ? (isUrdu
-                          ? 'جلد کی درست تصویر درکار ہے (بٹن غیر فعال)'
-                          : 'Valid Skin Image Required (Button Disabled)')
-                    : (isUrdu
-                          ? 'جامع کلینیکل ٹرائیج رپورٹ حاصل کریں'
-                          : 'Synthesize Clinical Triage Report')));
+                          ? 'جلد کی درست اور واضح تصویر درکار ہے (بٹن غیر فعال)'
+                          : 'Valid Lesion Scan Required (Button Disabled)')
+                    : (!isLocationSelected
+                          ? (isUrdu
+                                ? 'جسم کا حصہ منتخب کریں'
+                                : 'Select Body Location')
+                          : (isUrdu
+                                ? 'طبی رپورٹ تیار کریں'
+                                : 'Generate Skin Summary Report'))));
 
-    return SizedBox(
-      height: 52,
+    final IconData actionIcon = !isEligibleTriageState && currentAnalysis != null
+        ? Icons.block
+        : Icons.auto_awesome;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
       child: ElevatedButton.icon(
         style: ElevatedButton.styleFrom(
-          backgroundColor: isInvalidImage
+          backgroundColor: isActionDisabled && !isGenerating
               ? Colors.grey.shade400
               : const Color(0xFF004D40),
           foregroundColor: Colors.white,
@@ -1390,6 +1249,10 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
                   SubmitFullTriage(
                     symptoms: _symptomsController.text.trim(),
                     medication: _medicationController.text.trim(),
+                    anatomicalLocation: _selectedAnatomicalLocation,
+                    lesionTag: _lesionTagController.text.trim().isEmpty
+                        ? null
+                        : _lesionTagController.text.trim(),
                   ),
                 );
               },
@@ -1402,7 +1265,7 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
                   strokeWidth: 2,
                 ),
               )
-            : Icon(isInvalidImage ? Icons.block : Icons.auto_awesome),
+            : Icon(actionIcon),
         label: Text(
           label,
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),

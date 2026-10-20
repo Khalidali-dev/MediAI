@@ -1,31 +1,27 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
-
+import '../../../../core/services/iot_vitals_service.dart';
+import '../../../../core/services/on_device_triage_synthesis_engine.dart';
 import '../../domain/domain.dart';
 import '../datasources/datasources.dart';
 
 class SkinTriageRepositoryImpl implements ISkinTriageRepository {
   final SkinTfliteDatasource _skinDatasource;
-  final OpenFdaDatasource _openFdaDatasource;
+  final DrapPharmacologyDatasource _drapDatasource;
   final AiTriageDatasource _aiTriageDatasource;
   final FirebaseFirestore _firestore;
 
   SkinTriageRepositoryImpl({
     SkinTfliteDatasource? skinDatasource,
-    OpenFdaDatasource? openFdaDatasource,
+    DrapPharmacologyDatasource? drapDatasource,
     AiTriageDatasource? aiTriageDatasource,
     FirebaseFirestore? firestore,
   }) : _skinDatasource = skinDatasource ?? SkinTfliteDatasource(),
-       _openFdaDatasource = openFdaDatasource ?? OpenFdaDatasource(),
+       _drapDatasource = drapDatasource ?? DrapPharmacologyDatasource(),
        _aiTriageDatasource = aiTriageDatasource ?? AiTriageDatasource(),
        _firestore = firestore ?? FirebaseFirestore.instance;
 
-  @override
-  Future<SkinVerificationResult> verifyHumanSkinImage(
-    Uint8List imageBytes,
-  ) async {
-    return await _aiTriageDatasource.verifyHumanSkinImage(imageBytes);
-  }
+  AiTriageDatasource get aiTriageDatasource => _aiTriageDatasource;
 
   @override
   Future<SkinAnalysisEntity> analyzeSkinLesion({
@@ -43,7 +39,9 @@ class SkinTriageRepositoryImpl implements ISkinTriageRepository {
 
   @override
   Future<String?> fetchDrugSafetyInfo(String medicationName) async {
-    return await _openFdaDatasource.fetchDrugSafetyInfo(medicationName);
+    final clean = medicationName.trim();
+    if (clean.isEmpty) return null;
+    return _drapDatasource.fetchDrugSafetyInfo(clean);
   }
 
   @override
@@ -53,11 +51,22 @@ class SkinTriageRepositoryImpl implements ISkinTriageRepository {
     String? medication,
     String? drugSafetyDetails,
   }) async {
-    return await _aiTriageDatasource.generateTriageSummary(
+    final latestVitals = IotVitalsService.instance.latestReading;
+    final validVitals = (latestVitals != null &&
+            latestVitals.heartRate > 40 &&
+            latestVitals.spo2 > 70)
+        ? latestVitals
+        : null;
+
+    debugPrint(
+      '[SkinTriageRepo] 100% Offline Edge Report Generator Active: Instant 0-second deterministic synthesis.',
+    );
+    return OnDeviceTriageSynthesisEngine.instance.synthesizeTriageSummary(
       skinAnalysis: skinAnalysis,
       symptoms: symptoms,
       medication: medication,
       drugSafetyDetails: drugSafetyDetails,
+      vitals: validVitals,
     );
   }
 

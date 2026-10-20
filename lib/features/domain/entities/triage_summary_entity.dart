@@ -12,6 +12,7 @@ class TriageSummaryEntity {
   final String diagnosticSynthesisEn;
   final String diagnosticSynthesisUr;
   final List<String> clinicalObservations;
+  final List<String> clinicalObservationsUr;
   final String? openFdaWarnings;
   final String? openFdaWarningsUr;
   final List<String> protocolRecommendationsEn;
@@ -41,6 +42,7 @@ class TriageSummaryEntity {
     this.diagnosticSynthesisUr = '',
     String? diagnosticSynthesis,
     this.clinicalObservations = const [],
+    this.clinicalObservationsUr = const [],
     this.openFdaWarnings,
     this.openFdaWarningsUr,
     List<String>? protocolRecommendationsEn,
@@ -67,6 +69,7 @@ class TriageSummaryEntity {
       'diagnosticSynthesisUr': diagnosticSynthesisUr,
       'diagnosticSynthesis': diagnosticSynthesis,
       'clinicalObservations': clinicalObservations,
+      'clinicalObservationsUr': clinicalObservationsUr,
       'openFdaWarnings': openFdaWarnings,
       'openFdaWarningsUr': openFdaWarningsUr,
       'protocolRecommendationsEn': protocolRecommendationsEn,
@@ -125,6 +128,11 @@ class TriageSummaryEntity {
               ?.map((e) => e.toString())
               .toList() ??
           [],
+      clinicalObservationsUr:
+          (json['clinicalObservationsUr'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
       openFdaWarnings: json['openFdaWarnings'] as String?,
       openFdaWarningsUr: json['openFdaWarningsUr'] as String?,
       protocolRecommendationsEn: recsEn,
@@ -148,6 +156,7 @@ class TriageSummaryEntity {
     String? diagnosticSynthesisEn,
     String? diagnosticSynthesisUr,
     List<String>? clinicalObservations,
+    List<String>? clinicalObservationsUr,
     String? openFdaWarnings,
     String? openFdaWarningsUr,
     List<String>? protocolRecommendationsEn,
@@ -167,6 +176,8 @@ class TriageSummaryEntity {
       diagnosticSynthesisEn: diagnosticSynthesisEn ?? this.diagnosticSynthesisEn,
       diagnosticSynthesisUr: diagnosticSynthesisUr ?? this.diagnosticSynthesisUr,
       clinicalObservations: clinicalObservations ?? this.clinicalObservations,
+      clinicalObservationsUr:
+          clinicalObservationsUr ?? this.clinicalObservationsUr,
       openFdaWarnings: openFdaWarnings ?? this.openFdaWarnings,
       openFdaWarningsUr: openFdaWarningsUr ?? this.openFdaWarningsUr,
       protocolRecommendationsEn:

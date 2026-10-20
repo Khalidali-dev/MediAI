@@ -4,43 +4,8 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/domain.dart';
-
 class AiTriageDatasource {
-  GenerativeModel? _gatekeeperModel;
   GenerativeModel? _triageModel;
-
-  GenerativeModel _getGatekeeperModel() {
-    return _gatekeeperModel ??= FirebaseAI.googleAI().generativeModel(
-      model: 'gemini-3.5-flash-lite',
-      generationConfig: GenerationConfig(
-        responseMimeType: 'application/json',
-        responseSchema: Schema.object(
-          properties: {
-            'isBareHumanSkin': Schema.boolean(
-              description: 'True ONLY if directly visible bare human skin, anatomy, rash, mole, or lesion is the primary subject.',
-            ),
-            'detectedSubject': Schema.string(
-              description: 'Concise 2-4 word description of the detected scene or object.',
-            ),
-            'rejectionReasonEn': Schema.string(
-              description: 'English rejection message if not human skin.',
-              nullable: true,
-            ),
-            'rejectionReasonUr': Schema.string(
-              description: 'Urdu rejection message if not human skin.',
-              nullable: true,
-            ),
-          },
-        ),
-        temperature: 0.0,
-      ),
-      systemInstruction: Content.system(
-        'You are a strict Clinical Dermatology gatekeeper. '
-        'REJECT (isBareHumanSkin: false): Rooms, ceilings, fans, furniture, sofas, chairs, tables, cars, walls, clothes, animals, or inanimate objects. '
-        'ACCEPT (isBareHumanSkin: true): Directly visible exposed bare human skin (arm, hand, face, leg, rash, mole, lesion, wound).',
-      ),
-    );
-  }
 
   GenerativeModel _getTriageModel() {
     return _triageModel ??= FirebaseAI.googleAI().generativeModel(
@@ -98,69 +63,6 @@ class AiTriageDatasource {
     );
   }
 
-  Future<SkinVerificationResult> verifyHumanSkinImage(
-    Uint8List imageBytes,
-  ) async {
-    final mimeType = _detectMimeType(imageBytes);
-    debugPrint('GATEKEEPER: Verifying image (${imageBytes.length} bytes)');
-
-    try {
-      final response = await _getGatekeeperModel().generateContent([
-        Content.multi([
-          InlineDataPart(mimeType, imageBytes),
-          TextPart(
-            'Analyze whether this image shows exposed bare human skin or an inanimate object/scene.',
-          ),
-        ]),
-      ]);
-
-      final text = response.text?.trim() ?? '';
-      debugPrint('GATEKEEPER_RESPONSE: $text');
-
-      if (text.isNotEmpty) {
-        final Map<String, dynamic> parsed =
-            jsonDecode(text) as Map<String, dynamic>;
-        final bool isBareSkin = parsed['isBareHumanSkin'] as bool? ?? false;
-        final String subject =
-            parsed['detectedSubject'] as String? ??
-            (isBareSkin ? 'Human Skin' : 'Inanimate Object');
-
-        if (isBareSkin) {
-          return SkinVerificationResult.validSkin(
-            isLesionPresent: true,
-            confidence: 0.99,
-            detectedObject: subject,
-          );
-        }
-
-        return SkinVerificationResult.rejected(
-          detectedObject: subject,
-          rejectionReasonEn:
-              parsed['rejectionReasonEn'] as String? ??
-              'Non-skin capture detected ($subject). Please capture real human skin.',
-          rejectionReasonUr:
-              parsed['rejectionReasonUr'] as String? ??
-              'غیر جلدی منظر ملا ($subject)۔ برائے مہربانی متاثرہ جلد کی تصویر لیں۔',
-          confidence: 0.99,
-        );
-      }
-    } catch (e, stack) {
-      debugPrint('GATEKEEPER_EXCEPTION: $e\n$stack');
-      return SkinVerificationResult.validSkin(
-        isLesionPresent: true,
-        confidence: 0.85,
-        detectedObject: 'Skin Surface (Local Bypass)',
-      );
-    }
-
-    return SkinVerificationResult.rejected(
-      detectedObject: 'No Skin Detected',
-      rejectionReasonEn: 'Could not verify human skin.',
-      rejectionReasonUr: 'انسانی جلد کی تصدیق نہیں ہو سکی۔',
-      confidence: 0.0,
-    );
-  }
-
   Future<TriageSummaryEntity> generateTriageSummary({
     required SkinAnalysisEntity skinAnalysis,
     required String symptoms,
@@ -172,12 +74,12 @@ class AiTriageDatasource {
       skinAnalysis.conditionName,
     );
 
-    final bool isBenign =
+    final bool isHealthySkin =
         skinAnalysis.conditionName == 'Normal / Healthy Skin Surface' ||
-        skinAnalysis.conditionName.contains('No Clear Lesion Detected') ||
-        skinAnalysis.confidence < 0.75;
+        skinAnalysis.conditionName.contains('Healthy Skin Surface') ||
+        skinAnalysis.conditionName.contains('No Clear Lesion Detected');
 
-    if (isBenign) {
+    if (isHealthySkin) {
       return _buildSummaryEntity(
         reportId: reportId,
         skinAnalysis: skinAnalysis,
@@ -395,21 +297,5 @@ class AiTriageDatasource {
         : 'اس دوا';
     return 'ادویاتی حفاظتی انتباہ (FDA): $medName کے استعمال سے پہلے معالج سے مشورہ کریں۔';
   }
-
-  String _detectMimeType(Uint8List bytes) {
-    if (bytes.length > 4 &&
-        bytes[0] == 0x89 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x4E &&
-        bytes[3] == 0x47) {
-      return 'image/png';
-    } else if (bytes.length > 4 &&
-        bytes[0] == 0x52 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x46) {
-      return 'image/webp';
-    }
-    return 'image/jpeg';
-  }
 }
+

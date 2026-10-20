@@ -11,6 +11,8 @@ class ScanRecord {
   final String thumbnailPath;
   final List<String> clinicalRecommendations;
   final List<ClinicRecommendation> recommendedClinics;
+  final String? anatomicalLocation;
+  final String? lesionTag;
 
   const ScanRecord({
     required this.id,
@@ -21,6 +23,8 @@ class ScanRecord {
     required this.thumbnailPath,
     required this.clinicalRecommendations,
     this.recommendedClinics = const [],
+    this.anatomicalLocation,
+    this.lesionTag,
   });
 
   Map<String, dynamic> toMap() {
@@ -33,6 +37,8 @@ class ScanRecord {
       'thumbnailPath': thumbnailPath,
       'clinicalRecommendations': clinicalRecommendations,
       'recommendedClinics': recommendedClinics.map((c) => c.toMap()).toList(),
+      'anatomicalLocation': anatomicalLocation,
+      'lesionTag': lesionTag,
     };
   }
 
@@ -57,6 +63,8 @@ class ScanRecord {
               )
               .toList() ??
           [],
+      anatomicalLocation: map['anatomicalLocation'] as String?,
+      lesionTag: map['lesionTag'] as String?,
     );
   }
 
@@ -74,6 +82,8 @@ class ScanRecord {
     String? thumbnailPath,
     List<String>? clinicalRecommendations,
     List<ClinicRecommendation>? recommendedClinics,
+    String? anatomicalLocation,
+    String? lesionTag,
   }) {
     return ScanRecord(
       id: id ?? this.id,
@@ -85,6 +95,8 @@ class ScanRecord {
       clinicalRecommendations:
           clinicalRecommendations ?? this.clinicalRecommendations,
       recommendedClinics: recommendedClinics ?? this.recommendedClinics,
+      anatomicalLocation: anatomicalLocation ?? this.anatomicalLocation,
+      lesionTag: lesionTag ?? this.lesionTag,
     );
   }
 }

@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/models/iot_vitals_model.dart';
 import '../../../../core/models/patient_profile_model.dart';
+import '../../../../core/services/auth_service.dart';
+import '../../../../core/services/iot_vitals_service.dart';
 import '../../../../core/services/locale_service.dart';
 import '../../../../core/services/patient_profile_service.dart';
 import '../../../../core/services/scan_history_storage.dart';
+import 'auth_page.dart';
+import 'iot_vitals_page.dart';
 
 class PatientProfilePage extends StatefulWidget {
   const PatientProfilePage({super.key});
@@ -34,26 +39,35 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
   ];
 
   final List<Map<String, String>> _fitzpatrickTypes = [
-    {'type': 'Type I', 'label': 'Type I: Very Fair / Always Burns, Never Tans'},
+    {
+      'type': 'Type I',
+      'labelEn': 'Type I: Very Fair / Always Burns, Never Tans',
+      'labelUr': 'ٹائپ 1 اور 2: انتہائی ہلکی یا گوری جلد (جلدی سرخ ہوتی ہے)',
+    },
     {
       'type': 'Type II',
-      'label': 'Type II: Fair / Usually Burns, Tans Minimally',
+      'labelEn': 'Type II: Fair / Usually Burns, Tans Minimally',
+      'labelUr': 'ٹائپ 1 اور 2: انتہائی ہلکی یا گوری جلد (جلدی سرخ ہوتی ہے)',
     },
     {
       'type': 'Type III',
-      'label': 'Type III: Medium / Sometimes Burns, Uniform Tan',
+      'labelEn': 'Type III: Medium / Sometimes Burns, Uniform Tan',
+      'labelUr': 'ٹائپ 3 اور 4: گندمی / سانولی جلد (دھوپ برداشت کرتی ہے)',
     },
     {
       'type': 'Type IV',
-      'label': 'Type IV: Olive / Rarely Burns, Always Tans Well',
+      'labelEn': 'Type IV: Olive / Rarely Burns, Always Tans Well',
+      'labelUr': 'ٹائپ 3 اور 4: گندمی / سانولی جلد (دھوپ برداشت کرتی ہے)',
     },
     {
       'type': 'Type V',
-      'label': 'Type V: Brown / Very Rarely Burns, Tans Easily',
+      'labelEn': 'Type V: Brown / Very Rarely Burns, Tans Easily',
+      'labelUr': 'ٹائپ 5 اور 6: گہری سانولی یا سیاہ جلد',
     },
     {
       'type': 'Type VI',
-      'label': 'Type VI: Dark Brown/Black / Never Burns, Profound Pigment',
+      'labelEn': 'Type VI: Dark Brown/Black / Never Burns, Profound Pigment',
+      'labelUr': 'ٹائپ 5 اور 6: گہری سانولی یا سیاہ جلد',
     },
   ];
 
@@ -117,35 +131,97 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
     }
   }
 
-  Future<void> _confirmClearCache() async {
+  Future<void> _handleLogout() async {
+    final isUrdu = LocaleService.isUrdu;
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.delete_forever_rounded, color: Colors.red),
-            SizedBox(width: 8),
-            Text('Clear Local Records?'),
-          ],
-        ),
-        content: const Text(
-          'This will permanently remove all cached scan records from your device storage. Uploaded Cloudinary copies will remain archived.',
-        ),
-        actions: [
-          TextButton(
-            child: const Text('Cancel'),
-            onPressed: () => Navigator.of(ctx).pop(false),
+      builder: (ctx) => Directionality(
+        textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              const Icon(Icons.logout_rounded, color: Colors.redAccent),
+              const SizedBox(width: 8),
+              Text(
+                isUrdu ? 'لاگ آؤٹ کی تصدیق' : 'Sign Out Confirmation',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade700,
-              foregroundColor: Colors.white,
+          content: Text(
+            isUrdu
+                ? 'کیا آپ واقعی اپنے سیشن سے لاگ آؤٹ کرنا چاہتے ہیں؟'
+                : 'Are you sure you want to sign out from your local account?',
+          ),
+          actions: [
+            TextButton(
+              child: Text(isUrdu ? 'منسوخ' : 'Cancel'),
+              onPressed: () => Navigator.of(ctx).pop(false),
             ),
-            child: const Text('Clear All'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-          ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade700,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(isUrdu ? 'لاگ آؤٹ' : 'Sign Out'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+            ),
           ],
+        ),
+      ),
+    );
+
+    if (confirm == true) {
+      await AuthService.logout();
+      if (mounted) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const AuthPage()),
+          (route) => false,
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmClearCache() async {
+    final isUrdu = LocaleService.isUrdu;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              const Icon(Icons.delete_forever_rounded, color: Colors.red),
+              const SizedBox(width: 8),
+              Text(
+                isUrdu
+                    ? 'مقامی ریکارڈز صاف کریں؟'
+                    : 'Clear Local Records?',
+              ),
+            ],
+          ),
+          content: Text(
+            isUrdu
+                ? 'اس سے آپ کے موبائل پر محفوظ تمام اسکین ریکارڈز ہٹا دیے جائیں گے۔ کلاؤڈ آرکائیو محفوظ رہے گی۔'
+                : 'This will permanently remove all cached scan records from your device storage. Uploaded Cloudinary copies will remain archived.',
+          ),
+          actions: [
+            TextButton(
+              child: Text(isUrdu ? 'منسوخ' : 'Cancel'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade700,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(isUrdu ? 'تمام صاف کریں' : 'Clear All'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -154,7 +230,13 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
       await _loadProfileData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Local scan cache cleared.')),
+          SnackBar(
+            content: Text(
+              isUrdu
+                  ? 'مقامی اسکین کیشے صاف کر دی گئی ہے۔'
+                  : 'Local scan cache cleared.',
+            ),
+          ),
         );
       }
     }
@@ -194,6 +276,11 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                   icon: const Icon(Icons.save_rounded),
                   tooltip: isUrdu ? 'محفوظ کریں' : 'Save Profile',
                   onPressed: _saveProfileData,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.logout_rounded),
+                  tooltip: isUrdu ? 'لاگ آؤٹ' : 'Sign Out',
+                  onPressed: _handleLogout,
                 ),
               ],
             ),
@@ -239,8 +326,12 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            liveProfile.name.isEmpty
-                                                ? 'Anonymous Patient'
+                                            liveProfile.name.isEmpty ||
+                                                    liveProfile.name ==
+                                                        'Clinical Patient'
+                                                ? (isUrdu
+                                                    ? 'طبی مریض'
+                                                    : 'Clinical Patient')
                                                 : liveProfile.name,
                                             style: const TextStyle(
                                               fontSize: 17,
@@ -250,7 +341,9 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
-                                            'Age: ${liveProfile.age.isEmpty ? "N/A" : liveProfile.age} • ${liveProfile.fitzpatrickType} • ${liveProfile.city}',
+                                            isUrdu
+                                                ? 'عمر: ${liveProfile.age.isEmpty ? "نامعلوم" : liveProfile.age} • ${liveProfile.fitzpatrickType} • ${liveProfile.city == "Faisalabad" ? "فیصل آباد" : liveProfile.city}'
+                                                : 'Age: ${liveProfile.age.isEmpty ? "N/A" : liveProfile.age} • ${liveProfile.fitzpatrickType} • ${liveProfile.city}',
                                             style: const TextStyle(
                                               fontSize: 12.5,
                                               color: Colors.black54,
@@ -279,7 +372,11 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                                     ),
                                                     const SizedBox(width: 4),
                                                     Text(
-                                                      liveProfile.city,
+                                                      isUrdu &&
+                                                              liveProfile.city ==
+                                                                  'Faisalabad'
+                                                          ? 'فیصل آباد'
+                                                          : liveProfile.city,
                                                       style: const TextStyle(
                                                         color: Color(0xFF004D40),
                                                         fontSize: 10.5,
@@ -301,9 +398,11 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                                   borderRadius:
                                                       BorderRadius.circular(12),
                                                 ),
-                                                child: const Text(
-                                                  'Active CDS Profile',
-                                                  style: TextStyle(
+                                                child: Text(
+                                                  isUrdu
+                                                      ? 'فعال مریض ریکارڈ'
+                                                      : 'Active CDS Profile',
+                                                  style: const TextStyle(
                                                     color: Color(0xFF004D40),
                                                     fontSize: 10.5,
                                                     fontWeight:
@@ -329,32 +428,36 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                 border:
                                     Border.all(color: const Color(0xFFFFE082)),
                               ),
-                              child: const Row(
+                              child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     Icons.health_and_safety_rounded,
                                     color: Color(0xFFF57F17),
                                     size: 24,
                                   ),
-                                  SizedBox(width: 12),
+                                  const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          'Clinical Decision Support Notice',
-                                          style: TextStyle(
+                                          isUrdu
+                                              ? 'طبی رہنمائی کا ضروری نوٹس'
+                                              : 'Clinical Decision Support Notice',
+                                          style: const TextStyle(
                                             fontWeight: FontWeight.bold,
                                             fontSize: 13,
                                             color: Color(0xFFE65100),
                                           ),
                                         ),
-                                        SizedBox(height: 4),
+                                        const SizedBox(height: 4),
                                         Text(
-                                          'MediScan AI is an assistive algorithmic triage system and does not replace in-person diagnosis by a licensed physician or dermatologist. Always consult a medical professional for clinical guidance.',
-                                          style: TextStyle(
+                                          isUrdu
+                                              ? 'میڈی اے آئی ابتدائی مدد کے لیے ایک خودکار نظام ہے اور یہ مستند معالج کی تشخیص کا متبادل نہیں ہے۔ ہمیشہ حتمی فیصلے کے لیے ڈاکٹر سے مشورہ لیں۔'
+                                              : 'MediAI is an assistive edge-AI algorithmic triage system and does not replace in-person diagnosis by a licensed physician or dermatologist. Always consult a medical professional for clinical guidance.',
+                                          style: const TextStyle(
                                             fontSize: 11.5,
                                             color: Color(0xFF5D4037),
                                             height: 1.35,
@@ -377,17 +480,19 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Row(
+                                    Row(
                                       children: [
-                                        Icon(
+                                        const Icon(
                                           Icons.badge_outlined,
                                           color: Color(0xFF00796B),
                                           size: 20,
                                         ),
-                                        SizedBox(width: 8),
+                                        const SizedBox(width: 8),
                                         Text(
-                                          'Clinical Vitals & Location',
-                                          style: TextStyle(
+                                          isUrdu
+                                              ? 'مریض کے وائٹلز اور مقام'
+                                              : 'Clinical Vitals & Location',
+                                          style: const TextStyle(
                                             fontSize: 14.5,
                                             fontWeight: FontWeight.bold,
                                             color: Color(0xFF004D40),
@@ -402,6 +507,9 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                         labelText: isUrdu
                                             ? 'مریض کا نام / شناختی نام'
                                             : 'Patient Identifier / Name',
+                                        hintText: isUrdu
+                                            ? 'طبی مریض'
+                                            : 'Clinical Patient',
                                         prefixIcon:
                                             const Icon(Icons.person_outline),
                                         border: const OutlineInputBorder(
@@ -465,6 +573,10 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                           isExpanded: true,
                                           value: _selectedCity,
                                           items: _cities.map((city) {
+                                            final cityDisplay = isUrdu &&
+                                                    city == 'Faisalabad'
+                                                ? 'فیصل آباد'
+                                                : city;
                                             return DropdownMenuItem<String>(
                                               value: city,
                                               child: Row(
@@ -476,7 +588,7 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                                   ),
                                                   const SizedBox(width: 8),
                                                   Text(
-                                                    city,
+                                                    cityDisplay,
                                                     style: const TextStyle(
                                                       fontSize: 13,
                                                     ),
@@ -522,10 +634,13 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                           isExpanded: true,
                                           value: _fitzpatrickType,
                                           items: _fitzpatrickTypes.map((item) {
+                                            final label = isUrdu
+                                                ? item['labelUr']!
+                                                : item['labelEn']!;
                                             return DropdownMenuItem<String>(
                                               value: item['type'],
                                               child: Text(
-                                                item['label']!,
+                                                label,
                                                 style: const TextStyle(
                                                   fontSize: 12.5,
                                                 ),
@@ -557,17 +672,145 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Row(
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Icon(
+                                        Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.sensors,
+                                              color: Color(0xFF00796B),
+                                              size: 20,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              isUrdu
+                                                  ? 'طبی IoT سینسر حب'
+                                                  : 'Medical IoT Sensors',
+                                              style: const TextStyle(
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF004D40),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        StreamBuilder<IotConnectionState>(
+                                          stream: IotVitalsService
+                                              .instance.connectionStateStream,
+                                          initialData: IotVitalsService
+                                              .instance.connectionState,
+                                          builder: (context, snapshot) {
+                                            final isConn = snapshot.data ==
+                                                IotConnectionState.connected;
+                                            return Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 3,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: isConn
+                                                    ? const Color(0xFFE8F5E9)
+                                                    : Colors.grey.shade100,
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                isConn
+                                                    ? (isUrdu
+                                                        ? 'منسلک ہے'
+                                                        : 'PAIRED')
+                                                    : (isUrdu
+                                                        ? 'تیار حالت'
+                                                        : 'STANDBY'),
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: isConn
+                                                      ? Colors.green.shade800
+                                                      : Colors.grey.shade600,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      isUrdu
+                                          ? 'پلس آکسیمیٹر، ڈیجیٹل تھرمامیٹر، یا بی پی مانیٹر کو بلوٹوتھ کے ذریعے جوڑیں'
+                                          : 'Connect pulse oximeter, thermometer, or blood pressure sensor via BLE/IoT',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor:
+                                              const Color(0xFF004D40),
+                                          side: const BorderSide(
+                                            color: Color(0xFF004D40),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                        ),
+                                        onPressed: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  const IotVitalsPage(),
+                                            ),
+                                          );
+                                        },
+                                        icon: const Icon(
+                                          Icons.monitor_heart_outlined,
+                                          size: 18,
+                                        ),
+                                        label: Text(
+                                          isUrdu
+                                              ? 'IoT وائٹلز مانیٹر کھولیں'
+                                              : 'Open IoT Vitals Hub',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Card(
+                              elevation: 1,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(
                                           Icons.settings_suggest_outlined,
                                           color: Color(0xFF00796B),
                                           size: 20,
                                         ),
-                                        SizedBox(width: 8),
+                                        const SizedBox(width: 8),
                                         Text(
-                                          'Preferences & Storage',
-                                          style: TextStyle(
+                                          isUrdu
+                                              ? 'ترجیحات اور ڈیٹا محفوظ کرنا'
+                                              : 'Preferences & Storage',
+                                          style: const TextStyle(
                                             fontSize: 14.5,
                                             fontWeight: FontWeight.bold,
                                             color: Color(0xFF004D40),
@@ -580,9 +823,11 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        const Text(
-                                          'App Language',
-                                          style: TextStyle(
+                                        Text(
+                                          isUrdu
+                                              ? 'ایپلیکیشن کی زبان'
+                                              : 'App Language',
+                                          style: const TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w500,
                                           ),
@@ -624,15 +869,19 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              const Text(
-                                                'Cached Clinical Scans',
-                                                style: TextStyle(
+                                              Text(
+                                                isUrdu
+                                                    ? 'محفوظ شدہ طبی اسکینز'
+                                                    : 'Cached Clinical Scans',
+                                                style: const TextStyle(
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),
                                               Text(
-                                                '$_cachedRecordCount records stored on local device',
+                                                isUrdu
+                                                    ? '$_cachedRecordCount ریکارڈز مقامی ڈیوائس پر محفوظ ہیں'
+                                                    : '$_cachedRecordCount records stored on local device',
                                                 style: const TextStyle(
                                                   fontSize: 11.5,
                                                   color: Colors.black54,
@@ -644,7 +893,9 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                         TextButton(
                                           onPressed: _confirmClearCache,
                                           child: Text(
-                                            'Clear Cache',
+                                            isUrdu
+                                                ? 'کیشے صاف کریں'
+                                                : 'Clear Cache',
                                             style: TextStyle(
                                               color: Colors.red.shade700,
                                               fontSize: 12,
@@ -683,6 +934,29 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                 ),
                               ),
                               onPressed: _saveProfileData,
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.red.shade700,
+                                side: BorderSide(color: Colors.red.shade200),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 13),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: const Icon(Icons.logout_rounded, size: 18),
+                              label: Text(
+                                isUrdu
+                                    ? 'اکاؤنٹ سے لاگ آؤٹ کریں'
+                                    : 'Sign Out Account',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              onPressed: _handleLogout,
                             ),
                           ],
                         ),

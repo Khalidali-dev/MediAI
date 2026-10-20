@@ -5,9 +5,12 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/services/auth_service.dart';
+import 'core/services/iot_vitals_service.dart';
 import 'core/services/locale_service.dart';
 import 'core/services/patient_profile_service.dart';
 import 'features/features.dart';
@@ -16,6 +19,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocaleService.init();
   await PatientProfileService.init();
+  await AuthService.init();
+  await IotVitalsService.instance.init();
 
   try {
     await Firebase.initializeApp();
@@ -26,7 +31,7 @@ Future<void> main() async {
       ),
     );
   } catch (e) {
-    log('[MediScan AI] Firebase / App Check configuration notice: $e');
+    log('[MediAI] Firebase / App Check configuration notice: $e');
   }
 
   runApp(const MediScanApp());
@@ -39,14 +44,21 @@ class MediScanApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return RepositoryProvider(
       create: (_) => SkinTriageRepositoryImpl(),
-      child: BlocProvider(
-        create: (context) =>
-            TriageBloc(repository: context.read<SkinTriageRepositoryImpl>()),
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<TriageBloc>(
+            create: (context) =>
+                TriageBloc(repository: context.read<SkinTriageRepositoryImpl>()),
+          ),
+          BlocProvider<ClinicalSessionBloc>(
+            create: (_) => ClinicalSessionBloc(),
+          ),
+        ],
         child: ValueListenableBuilder<Locale>(
           valueListenable: LocaleService.currentLocale,
           builder: (context, locale, _) {
             return MaterialApp(
-              title: 'MediScan AI',
+              title: 'MediScanAI',
               debugShowCheckedModeBanner: false,
               locale: locale,
               supportedLocales: const [Locale('en'), Locale('ur')],
@@ -74,6 +86,19 @@ class MediScanApp extends StatelessWidget {
                 appBarTheme: const AppBarTheme(
                   elevation: 0,
                   centerTitle: false,
+                  systemOverlayStyle: SystemUiOverlayStyle(
+                    statusBarColor: Colors.transparent,
+                    statusBarIconBrightness: Brightness.light,
+                    statusBarBrightness: Brightness.dark,
+                  ),
+                ),
+                chipTheme: ChipThemeData(
+                  backgroundColor: Colors.transparent,
+                  selectedColor: const Color(0xFF00796B),
+                  side: BorderSide.none,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                 ),
               ),
               builder: (context, child) {
@@ -104,7 +129,7 @@ class MediScanApp extends StatelessWidget {
                   child: child ?? const SizedBox.shrink(),
                 );
               },
-              home: const MainShellPage(),
+              home: const AnimatedSplashPage(),
             );
           },
         ),

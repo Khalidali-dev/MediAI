@@ -1,13 +1,15 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/models/clinic_recommendation_model.dart';
 import '../../../core/models/scan_record_model.dart';
+import '../../../core/models/triage_draft_model.dart';
 import '../../../core/services/clinic_locator_service.dart';
 import '../../../core/services/location_service.dart';
+import '../../../core/services/network_connectivity_service.dart';
 import '../../../core/services/scan_history_storage.dart';
+import '../../../core/services/triage_draft_storage.dart';
 import '../../data/data.dart';
 import '../../domain/domain.dart';
 import 'triage_event.dart';
@@ -18,10 +20,11 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
   final SkinTfliteDatasource _skinDatasource;
 
   SkinAnalysisEntity? _currentSkinAnalysis;
-  SkinVerificationResult? _currentVerificationResult;
   Uint8List? _cachedModelBytes;
   List<String>? _cachedLabels;
   String? _currentScanRecordId;
+  String? _currentAnatomicalLocation;
+  String? _currentLesionTag;
 
   TriageBloc({required this.repository, SkinTfliteDatasource? skinDatasource})
     : _skinDatasource = skinDatasource ?? SkinTfliteDatasource(),
@@ -29,13 +32,18 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
     on<PickAndAnalyzeImage>(_onPickAndAnalyzeImage);
     on<SubmitFullTriage>(_onSubmitFullTriage);
     on<ResetTriage>(_onResetTriage);
+
+    _skinDatasource.initialize();
   }
 
   Future<void> _onPickAndAnalyzeImage(
     PickAndAnalyzeImage event,
     Emitter<TriageState> emit,
   ) async {
-    emit(TriageVerifyingSkin(imagePath: event.imagePath));
+    _currentAnatomicalLocation = event.anatomicalLocation;
+    _currentLesionTag = event.lesionTag;
+
+    emit(TriageAnalyzingSkin(imagePath: event.imagePath));
 
     try {
       final imageFile = File(event.imagePath);
@@ -47,33 +55,6 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
         );
         return;
       }
-
-      final imageBytes = await imageFile.readAsBytes();
-
-      final verification = await repository.verifyHumanSkinImage(imageBytes);
-      _currentVerificationResult = verification;
-
-      if (!verification.isValidSkin) {
-        _currentSkinAnalysis = SkinAnalysisEntity(
-          conditionName:
-              'Invalid Capture: Non-Skin / ${verification.detectedObject}',
-          confidence: 0.0,
-          rawProbabilities: {'Invalid Surface': 1.0},
-          isHighRisk: false,
-          imagePath: event.imagePath,
-          explanation: verification.rejectionReasonEn,
-        );
-
-        emit(
-          TriageSkinRejected(
-            imagePath: event.imagePath,
-            verificationResult: verification,
-          ),
-        );
-        return;
-      }
-
-      emit(TriageAnalyzingSkin(imagePath: event.imagePath));
 
       _cachedModelBytes ??= await _skinDatasource.getModelBytes();
       _cachedLabels ??= await _skinDatasource.getLabels();
@@ -87,10 +68,6 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
       _currentSkinAnalysis = skinAnalysis;
       final scanId = 'scan_${DateTime.now().millisecondsSinceEpoch}';
       _currentScanRecordId = scanId;
-
-      final riskLevel = skinAnalysis.isHighRisk
-          ? 'High'
-          : (skinAnalysis.confidence > 0.65 ? 'Moderate' : 'Low');
 
       final initialRecommendations = <String>[];
       if (skinAnalysis.explanation != null &&
@@ -107,34 +84,45 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
         );
       }
 
-      final pos = await LocationService.instance.getCurrentCoordinates();
-      final nearbyList = pos != null
-          ? await ClinicLocatorService.getNearbyClinics(
-              pos.latitude,
-              pos.longitude,
-            )
-          : const <ClinicRecommendation>[];
-      final recommendedClinics = nearbyList.take(3).toList();
+      final String recordedLesionName = switch (skinAnalysis.tier) {
+        TriageTier.nonSkin => 'Non-Skin Surface Detected',
+        TriageTier.inconclusiveRescan => 'Inconclusive Scan',
+        TriageTier.cleanHealthySkin => 'Healthy & Clear Skin',
+        TriageTier.universalInconclusive => 'Invalid or Inconclusive Scan',
+        TriageTier.highConfidenceLesion => skinAnalysis.friendlyNameEn.isNotEmpty
+            ? skinAnalysis.friendlyNameEn
+            : skinAnalysis.conditionName,
+      };
 
-      await ScanHistoryStorage.saveScan(
-        ScanRecord(
-          id: scanId,
-          dateTime: DateTime.now(),
-          lesionName: skinAnalysis.conditionName,
-          riskLevel: riskLevel,
-          confidenceScore: skinAnalysis.confidence,
-          thumbnailPath: event.imagePath,
-          clinicalRecommendations: initialRecommendations,
-          recommendedClinics: recommendedClinics,
-        ),
+      final String recordedRiskLevel = switch (skinAnalysis.tier) {
+        TriageTier.nonSkin => 'Invalid Scan',
+        TriageTier.inconclusiveRescan => 'Inconclusive',
+        TriageTier.cleanHealthySkin => 'Normal',
+        TriageTier.universalInconclusive => 'Scan Not Accepted',
+        TriageTier.highConfidenceLesion => skinAnalysis.urgencyTagEn,
+      };
+
+      final initialRecord = ScanRecord(
+        id: scanId,
+        dateTime: DateTime.now(),
+        lesionName: recordedLesionName,
+        riskLevel: recordedRiskLevel,
+        confidenceScore: skinAnalysis.confidence,
+        thumbnailPath: event.imagePath,
+        clinicalRecommendations: initialRecommendations,
+        recommendedClinics: const [],
+        anatomicalLocation: _currentAnatomicalLocation,
+        lesionTag: _currentLesionTag,
       );
+      await ScanHistoryStorage.saveScan(initialRecord);
 
       emit(
         TriageSkinAnalyzed(
           skinAnalysis: skinAnalysis,
-          verificationResult: verification,
         ),
       );
+
+      _enrichClinicsInBackground(scanId, initialRecord);
     } catch (e) {
       emit(
         TriageFailure(
@@ -148,17 +136,40 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
     SubmitFullTriage event,
     Emitter<TriageState> emit,
   ) async {
+    if (event.anatomicalLocation != null) {
+      _currentAnatomicalLocation = event.anatomicalLocation;
+    }
+    if (event.lesionTag != null) {
+      _currentLesionTag = event.lesionTag;
+    }
+
     if (_currentSkinAnalysis == null ||
-        _currentSkinAnalysis!.conditionName.contains('Invalid Capture') ||
-        (_currentVerificationResult != null &&
-            !_currentVerificationResult!.isValidSkin)) {
+        _currentSkinAnalysis!.isNonSkin ||
+        _currentSkinAnalysis!.isInconclusive ||
+        _currentSkinAnalysis!.conditionName.contains('Invalid Capture')) {
       emit(
         const TriageFailure(
           message:
-              'No valid skin lesion detected. Please capture a clear, close-up (2-3 cm) macro view of the skin spot.',
+              'A valid and clear skin image is required before synthesizing clinical triage report.',
         ),
       );
       return;
+    }
+
+
+    final isOnline = await NetworkConnectivityService.isNetworkAvailable();
+    if (!isOnline) {
+      // Offline Edge Mode: save draft record locally for syncing when connectivity returns
+      final draft = TriageDraft(
+        id: 'draft_${DateTime.now().millisecondsSinceEpoch}',
+        imagePath: _currentSkinAnalysis!.imagePath,
+        createdAt: DateTime.now(),
+        symptoms: event.symptoms,
+        medication: event.medication,
+        anatomicalLocation: _currentAnatomicalLocation,
+        lesionTag: _currentLesionTag,
+      );
+      await TriageDraftStorage.saveDraft(draft);
     }
 
     emit(TriageGeneratingGenUi(skinAnalysis: _currentSkinAnalysis!));
@@ -183,7 +194,7 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
               pos.latitude,
               pos.longitude,
             )
-          : const <ClinicRecommendation>[];
+          : ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
       final clinics = nearbyList.take(3).toList();
 
       final enrichedSummary = summary.copyWith(recommendedClinics: clinics);
@@ -202,9 +213,7 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
           synthesisRecs.add(_currentSkinAnalysis!.explanation!);
         }
 
-        final riskLevel = _currentSkinAnalysis!.isHighRisk
-            ? 'High'
-            : (_currentSkinAnalysis!.confidence > 0.65 ? 'Moderate' : 'Low');
+        final riskLevel = _currentSkinAnalysis!.effectiveRiskLevel;
 
         await ScanHistoryStorage.saveScan(
           ScanRecord(
@@ -216,12 +225,15 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
             thumbnailPath: _currentSkinAnalysis!.imagePath,
             clinicalRecommendations: synthesisRecs,
             recommendedClinics: clinics,
+            anatomicalLocation: _currentAnatomicalLocation,
+            lesionTag: _currentLesionTag,
           ),
         );
       }
 
       emit(TriageSuccess(summary: enrichedSummary));
     } catch (e) {
+      debugPrint('[TriageBloc] Clinical triage synthesis error: $e');
       emit(
         TriageFailure(
           message: 'Clinical triage synthesis error: ${e.toString()}',
@@ -230,10 +242,32 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
     }
   }
 
+  void _enrichClinicsInBackground(String scanId, ScanRecord baseRecord) {
+    Future<void>(() async {
+      try {
+        final pos = await LocationService.instance.getCurrentCoordinates();
+        if (pos != null) {
+          final nearbyList = await ClinicLocatorService.getNearbyClinics(
+            pos.latitude,
+            pos.longitude,
+          );
+          final clinics = nearbyList.take(3).toList();
+          if (clinics.isNotEmpty) {
+            await ScanHistoryStorage.saveScan(
+              baseRecord.copyWith(recommendedClinics: clinics),
+            );
+          }
+        }
+      } catch (_) {
+      }
+    });
+  }
+
   void _onResetTriage(ResetTriage event, Emitter<TriageState> emit) {
     _currentSkinAnalysis = null;
-    _currentVerificationResult = null;
     _currentScanRecordId = null;
+    _currentAnatomicalLocation = null;
+    _currentLesionTag = null;
     emit(const TriageInitial());
   }
 }

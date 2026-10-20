@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,15 @@ import '../models/scan_record_model.dart';
 
 class ScanHistoryStorage {
   static const String _storageKey = 'mediscan_scan_history_v1';
+
+  static final StreamController<List<ScanRecord>> _scansStreamController =
+      StreamController<List<ScanRecord>>.broadcast();
+
+  static Stream<List<ScanRecord>> get scansStream =>
+      _scansStreamController.stream;
+
+  static final ValueNotifier<List<ScanRecord>> scansNotifier =
+      ValueNotifier<List<ScanRecord>>(<ScanRecord>[]);
 
   static Future<void> saveScan(ScanRecord record) async {
     try {
@@ -25,12 +35,10 @@ class ScanHistoryStorage {
       updatedList.insert(0, record.toJson());
 
       await prefs.setStringList(_storageKey, updatedList);
-      debugPrint(
-        '[ScanHistory] Saved record: ${record.id} (${record.lesionName})',
-      );
-    } catch (e) {
-      debugPrint('[ScanHistory] Error saving record: $e');
-    }
+      final refreshed = await getAllScans();
+      scansNotifier.value = refreshed;
+      _scansStreamController.add(refreshed);
+    } catch (_) {}
   }
 
   static Future<List<ScanRecord>> getAllScans() async {
@@ -42,15 +50,14 @@ class ScanHistoryStorage {
       for (final raw in jsonList) {
         try {
           records.add(ScanRecord.fromJson(raw));
-        } catch (e) {
-          debugPrint('[ScanHistory] Deserialization error for entry: $e');
-        }
+        } catch (_) {}
       }
 
       records.sort((a, b) => b.dateTime.compareTo(a.dateTime));
+      scansNotifier.value = records;
+      _scansStreamController.add(records);
       return records;
-    } catch (e) {
-      debugPrint('[ScanHistory] Error fetching records: $e');
+    } catch (_) {
       return [];
     }
   }
@@ -70,19 +77,18 @@ class ScanHistoryStorage {
       }).toList();
 
       await prefs.setStringList(_storageKey, updatedList);
-      debugPrint('[ScanHistory] Deleted record: $id');
-    } catch (e) {
-      debugPrint('[ScanHistory] Error deleting record: $e');
-    }
+      final refreshed = await getAllScans();
+      scansNotifier.value = refreshed;
+      _scansStreamController.add(refreshed);
+    } catch (_) {}
   }
 
   static Future<void> clearAllScans() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_storageKey);
-      debugPrint('[ScanHistory] Cleared all local scan records.');
-    } catch (e) {
-      debugPrint('[ScanHistory] Error clearing records: $e');
-    }
+      scansNotifier.value = <ScanRecord>[];
+      _scansStreamController.add(<ScanRecord>[]);
+    } catch (_) {}
   }
 }
