@@ -12,7 +12,6 @@ enum DualModeConnectionStatus {
   error,
 }
 
-/// Backwards compatibility alias
 typedef UsbSerialConnectionStatus = DualModeConnectionStatus;
 
 class UsbPortInfoEntity {

@@ -21,9 +21,7 @@ class SingleDiagnosisCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 1. Stage 1 & Stage 2: Non-Skin & Domain Rejection Gate (Runs First)
-    // Non-skin objects (electronics, foliage, robots), physical blur/lighting failures,
-    // or explicit "non_skin" class predictions MUST flatly route to the Scan Status card.
+
     if (skinAnalysis.isNonSkin ||
         skinAnalysis.tier == TriageTier.universalInconclusive ||
         skinAnalysis.tier == TriageTier.nonSkin ||
@@ -33,23 +31,16 @@ class SingleDiagnosisCard extends StatelessWidget {
       return _buildUniversalInconclusiveCard(context);
     }
 
-    // 2. Stage 3: Clinical Safety Guardrail (<20% Confidence) - Skin Only
-    // Executes strictly after confirming image is valid human skin and not non_skin.
     if (skinAnalysis.isIndeterminate || skinAnalysis.confidence < 0.20) {
       return _buildIndeterminateGuardrailCard(context);
     }
 
-    // 3. Stage 4: Confirmed Diagnostic Triage:
-    // Multi-Class Differential Assessment (20% <= confidence < 32%)
     if (skinAnalysis.isDifferentialAssessment || skinAnalysis.confidence < 0.32) {
       return _buildDifferentialAssessmentCard(context);
     }
 
-    // Tier 1: Confirmed Primary Diagnosis (>= 32% Confidence)
     return _buildHighConfidenceLesionCard(context);
   }
-
-
 
   Widget _buildUniversalInconclusiveCard(BuildContext context) {
     final urduName = skinAnalysis.friendlyNameUr.isNotEmpty

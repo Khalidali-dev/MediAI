@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'package:image/image.dart' as img;
 
-/// Multi-stage quality assurance assessment result for dermatological images.
 class QualityGateResult {
   final bool passesAllGates;
   final bool isBlurry;
@@ -51,15 +50,12 @@ class QualityGateResult {
   }
 }
 
-/// Demographic documentation for MediAI / DermaPulse baseline training on clinical datasets.
 class DermaPulseDemographicBaseline {
   static const String datasetSource = 'DermaPulse Clinical South Asian Repositories & Curated Datasets';
   static const String architecture = 'DermaPulse Neural Engine INT8/FP16';
   static const String inputResolution = '300x300x3 RGB';
   static const int totalClasses = 24;
 
-  /// Explicit documentation of Fitzpatrick skin type baseline characteristics
-  /// calibrated for low-resource and rural clinics across Pakistan and South Asia.
   static const List<Map<String, String>> fitzpatrickDocumentation = [
     {
       'type': 'Fitzpatrick Type III',
@@ -79,34 +75,27 @@ class DermaPulseDemographicBaseline {
   ];
 }
 
-/// Backward compatibility alias
 typedef DermNetDemographicBaseline = DermaPulseDemographicBaseline;
 
-/// Compact CNN binary skin detector evaluating spatial and spectral features
-/// calibrated across Fitzpatrick III–V skin types and erythematous lesions.
 class CompactCnnSkinDetector {
   CompactCnnSkinDetector._();
 
-  // Pre-calibrated convolutional kernel weights reflecting epidermal melanin & hemoglobin absorption
   static const List<double> convWeightR = [0.38, 0.45, 0.38];
   static const List<double> convWeightG = [-0.15, -0.20, -0.15];
   static const List<double> convWeightB = [-0.23, -0.25, -0.23];
   static const double convBias = 12.0;
 
-  /// Evaluates whether a downsampled patch exhibits human skin convolutional activation.
   static bool evaluatePatchActivation(int r, int g, int b) {
-    // Red-dominant rashes/erythema automatically pass
+
     if (r > g && r > b) {
       return true;
     }
 
-    // Convolutional layer 1: Spectral response activation
     final double activation = (r * convWeightR[1]) +
         (g * convWeightG[1]) +
         (b * convWeightB[1]) +
         convBias;
 
-    // ReLU + Sigmoid thresholding calibrated for Fitzpatrick III-V
     if (activation > 8.0) {
       return true;
     }
@@ -136,46 +125,28 @@ class CompactCnnSkinDetector {
   }
 }
 
-/// On-device multi-stage quality assurance gate for DermEdge edge-AI triage.
-/// 
-/// Replaces heuristic HSV filtering with:
-/// a) Laplacian variance motion-blur rejection (<90 threshold).
-/// b) Illumination range clipping (rejecting shadows <25 and glare >245).
-/// c) Overwhelming green foliage rejection (G > R && G > B across >50% pixels).
-/// d) Red-dominant preservation (R > G && R > B) for erythematous rashes & purpura.
 class ImageQualityGate {
-  /// Motion blur rejection threshold: values < 65 indicate motion blur or lack of edge details.
-  /// Set to 65 (down from 90) so slightly soft macro lesion photos and split-panel clinical photos
-  /// are not falsely rejected as motion blur.
+
   static const double blurThreshold = 65.0;
 
-  /// Ambient luminance thresholds for extreme low light and pure white saturation elimination.
   static const double minLuminanceThreshold = 25.0;
   static const double maxLuminanceThreshold = 245.0;
   static const double maxShadowFraction = 0.60;
   static const double maxGlareFraction = 0.40;
 
-  /// Minimum proportion of skin-consistent pixels required (8%).
   static const double minSkinRatioThreshold = 0.08;
 
-  /// Evaluates deterministic physiological bounding rules for human skin:
-  /// 1. Red-dominant channel: If R > G && R > B, automatically valid human skin
-  ///    (dermatological rashes, erythema, purpura, and inflamed lesions).
-  /// 2. In YCrCb color space: (Cr >= 133 && Cr <= 173) && (Cb >= 77 && Cb <= 127)
-  /// 3. Alternatively in RGB space: (R > 95) && (G > 40) && (B > 20)
   static bool isDeterministicSkinPixel(int r, int g, int b) {
-    // Red-dominant channel check: Dermatological rashes, erythema, purpura, and inflamed skin
+
     if (r > g && r > b) {
       return true;
     }
 
-    // 1. In YCrCb color space (ITU-R BT.601 standard transformation)
     final double cb = 128.0 - (0.168736 * r) - (0.331264 * g) + (0.5 * b);
     final double cr = 128.0 + (0.5 * r) - (0.418688 * g) - (0.081312 * b);
     final bool yCrCbPass =
         (cr >= 133.0 && cr <= 173.0) && (cb >= 77.0 && cb <= 127.0);
 
-    // 2. Alternatively in RGB space
     final int maxVal = math.max(r, math.max(g, b));
     final int minVal = math.min(r, math.min(g, b));
     final bool rgbPass = (r > 95) &&
@@ -187,26 +158,6 @@ class ImageQualityGate {
     return yCrCbPass || rgbPass;
   }
 
-  /// Universal Biological Tissue Chromaticity Gate (Fitzpatrick I - VI):
-  /// Physiological Human Skin Baseline:
-  /// Across all human skin types, oxygenated/deoxygenated hemoglobin and melanin
-  /// ensure that the Red spectral reflectance dominates or balances against Green and Blue:
-  ///   Universal Biological Condition: Mean(R) >= Mean(G) && Mean(R) >= Mean(B)
-  ///
-  /// Hard Synthetic Object & Contrast Gate:
-  /// - Synthetic Contrast Check (Black Gadgets on Studio Backgrounds):
-  ///   Count pixels matching:
-  ///     a) Pure paper/white background: (R > 210 && G > 210 && B > 210)
-  ///     b) Deep matte plastic/metal: (R < 50 && G < 50 && B < 50)
-  ///   IF (white_count + black_count) / total_pixels > 0.50:
-  ///     - Reject immediately as synthetic object/gadget.
-  /// - Monochrome Achromaticity Check:
-  ///   |R - G| <= 3 && |G - B| <= 3 across >= 90% pixels, non-biological luminance (<28 or >248), no Hb lead.
-  ///
-  /// ABSOLUTE OVERRIDE:
-  /// If an image exhibits natural skin color variance or erythema/melanin signatures
-  /// (even in heavily shadowed, deep Fitzpatrick VI, or inflamed cystic acne regions),
-  /// IMMEDIATELY bypass heuristic rejection and pass the frame to the TFLite inference engine.
   static bool evaluateUniversalSyntheticRejection(img.Image image) {
     final img.Image sampled;
     if (image.width == 64 && image.height == 64) {
@@ -243,39 +194,28 @@ class ImageQualityGate {
         final double luma = 0.299 * r + 0.587 * g + 0.114 * b;
         sumLuma += luma;
 
-        // Studio white background: R > 210 && G > 210 && B > 210
         if (r > 210 && g > 210 && b > 210) {
           studioWhiteCount++;
         }
 
-        // Deep matte plastic/metal: R < 50 && G < 50 && B < 50
         if (r < 50 && g < 50 && b < 50) {
           matteBlackCount++;
         }
 
-        // Strict Achromaticity: |R - G| <= 3 && |G - B| <= 3
         if ((r - g).abs() <= 3 && (g - b).abs() <= 3) {
           strictAchromaticCount++;
         }
 
-        // ABSOLUTE OVERRIDE detector:
-        // Noticeable erythema / inflammation (R noticeably higher than G and B) or
-        // standard Fitzpatrick melanin chromaticity
         if ((r > g + 4 && r > b + 4) || isFitzpatrickSkinChromaticity(r, g, b)) {
           hasSkinVarianceOrErythema = true;
         }
       }
     }
 
-    // ABSOLUTE OVERRIDE:
-    // If an image exhibits natural skin color variance or erythema/melanin signatures,
-    // IMMEDIATELY bypass heuristic rejection and pass the frame to TFLite.
     if (hasSkinVarianceOrErythema) {
       return false;
     }
 
-    // Hard Synthetic Contrast Gate:
-    // IF (white_count + black_count) / total_pixels > 0.50
     final double syntheticContrastRatio = (studioWhiteCount + matteBlackCount) / total;
     if (syntheticContrastRatio > 0.50) {
       return true;
@@ -286,20 +226,15 @@ class ImageQualityGate {
     final double meanG = sumG / total;
     final double meanLuma = sumLuma / total;
 
-    // Strict Achromaticity across >= 90% of sampled pixels
     final bool conditionA = strictAchromaticRatio >= 0.90;
 
-    // Non-Biological Luminance: practically pitch black (< 28) or clipped blown-out white (> 248)
     final bool conditionB = meanLuma < 28.0 || meanLuma > 248.0;
 
-    // Complete Absence of Hemoglobin Shift: Mean(R) does NOT lead Mean(G) by at least 1.5 intensity units
     final bool conditionC = (meanR - meanG) < 1.5;
 
-    // Reject if monochrome achromatic conditions are met
     return conditionA && conditionB && conditionC;
   }
 
-  /// Calculates strict achromaticity ratio across a 64x64 sampled frame.
   static double computeMonochromeSyntheticRatio(img.Image image) {
     final img.Image sampled;
     if (image.width == 64 && image.height == 64) {
@@ -333,7 +268,6 @@ class ImageQualityGate {
     return monochromeCount / total;
   }
 
-  /// Calculates the fraction of pixels dominated by green foliage (G > R && G > B).
   static double computeGreenFoliageRatio(img.Image image) {
     final stepX = math.max(1, image.width ~/ 100);
     final stepY = math.max(1, image.height ~/ 100);
@@ -358,7 +292,6 @@ class ImageQualityGate {
     return greenCount / total;
   }
 
-  /// Analyzes image pixels downsampled to 100x100 and computes total_skin_pixel_ratio.
   static double computeDeterministicSkinRatio(img.Image image) {
     final img.Image sampled;
     if (image.width == 100 && image.height == 100) {
@@ -388,10 +321,6 @@ class ImageQualityGate {
     return validSkinPixels / totalPixels;
   }
 
-  /// Calculates the fraction of pixels where Blue dominates Red by at least 4 intensity units
-  /// across the 64x64 pre-analysis crop: (B > R + 4).
-  /// Human skin tissue ALWAYS has Red leading or equal to Blue due to blood perfusion and melanin.
-  /// When this occurs across > 35% of the frame, the image is synthetic paint, sky, water, or vehicle.
   static double computeCoolToneVehicleRatio(img.Image image) {
     final img.Image sampled;
     if (image.width == 64 && image.height == 64) {
@@ -423,44 +352,29 @@ class ImageQualityGate {
     return blueDominantCount / total;
   }
 
-  /// Evaluates an input image through all QA stages:
-  /// - Universal Biological Tissue Chromaticity Gate (Fitzpatrick I-VI)
-  /// - Reject pure monochrome / synthetic scenes (|R - G| <= 3 && |G - B| <= 3 across >= 90% pixels, luma < 28 or > 248, no hemoglobin lead)
-  /// - Reject vehicle & cool-tone scenes (Blue > Red + 4 across > 35% pixels)
-  /// - Reject extreme low light (mean luminance < 25)
-  /// - Reject pure white saturation (mean luminance > 245)
-  /// - Reject motion blur (Laplacian variance < 65)
-  /// - Reject overwhelming green foliage (G > R && G > B across > 50% pixels)
-  /// - Preserves multi-panel/split clinical textbook photos with text or borders.
   static QualityGateResult evaluateImage(img.Image image) {
-    // Stage 1a: Universal Biological Tissue Chromaticity Gate (Safe Synthetic Rejection Criteria)
+
     final double monoRatio = computeMonochromeSyntheticRatio(image);
     final bool isMonochromeSynthetic = evaluateUniversalSyntheticRejection(image);
 
-    // Stage 1b: Vehicle & Cool-Tone Scene Pre-Filter (Blue/Sky/Metallic Objects: B > R + 4 across > 35%)
     final double coolToneRatio = computeCoolToneVehicleRatio(image);
     final bool isCoolToneVehicleScene = coolToneRatio > 0.35;
 
-    // Stage 1c: Illumination range clipping (extreme low light and pure white saturation)
     final lumStats = computeLuminanceStats(image);
     final bool isUnderexposed = lumStats.mean < minLuminanceThreshold;
     final bool isOverexposed = lumStats.mean > maxLuminanceThreshold;
 
-    // Stage 1d: Laplacian variance motion-blur analysis (<65 threshold)
     final double laplacianVar = computeLaplacianVariance(image);
     final bool isBlurry = laplacianVar < blurThreshold;
 
-    // Stage 1e: Non-biological green foliage check (>50% G > R && G > B)
     final double foliageRatio = computeGreenFoliageRatio(image);
     final bool isOverwhelmingFoliage = foliageRatio > 0.50;
 
-    // Skin pixel ratio (preserves red-dominant pixels: R > G && R > B)
     final double skinRatio = computeDeterministicSkinRatio(image);
     final bool passesSkin = !isOverwhelmingFoliage &&
         !isMonochromeSynthetic &&
         !isCoolToneVehicleScene;
 
-    // Determine overall gate passage and bilingual clinical rejection message
     bool passesAll = !isMonochromeSynthetic &&
         !isCoolToneVehicleScene &&
         !isUnderexposed &&
@@ -524,11 +438,6 @@ class ImageQualityGate {
     );
   }
 
-  /// Calculates the discrete 3x3 Laplacian variance across a downsampled grayscale grid.
-  /// Uses the kernel:
-  ///   [ 0,  1,  0 ]
-  ///   [ 1, -4,  1 ]
-  ///   [ 0,  1,  0 ]
   static double computeLaplacianVariance(img.Image image) {
     final int sampleWidth = math.min(160, image.width);
     final int sampleHeight = math.min(160, image.height);
@@ -572,7 +481,6 @@ class ImageQualityGate {
     return math.max(0.0, variance);
   }
 
-  /// Evaluates mean luminance and proportions of shadows vs glare.
   static ({double mean, double shadowFraction, double glareFraction}) computeLuminanceStats(img.Image image) {
     final stepX = math.max(1, image.width ~/ 64);
     final stepY = math.max(1, image.height ~/ 64);
@@ -602,9 +510,8 @@ class ImageQualityGate {
     );
   }
 
-  /// Evaluates Fitzpatrick III–V skin tone and erythematous inflammatory lesion colors.
   static bool isFitzpatrickSkinChromaticity(int rInt, int gInt, int bInt) {
-    // Red-dominant rashes / erythema / purpura check: naturally red/inflamed
+
     if (rInt > gInt && rInt > bInt) {
       return true;
     }
@@ -613,22 +520,19 @@ class ImageQualityGate {
     final double g = gInt.toDouble();
     final double b = bInt.toDouble();
 
-    // 1. Compact CNN feature activation test
     if (CompactCnnSkinDetector.evaluatePatchActivation(rInt, gInt, bInt)) {
-      // Confirm not monochromatic gray or saturated non-skin blue/green
+
       if (r >= g && (r - b) > 10) {
         return true;
       }
     }
 
-    // 2. Erythematous vascular inflammatory lesion color (tinea borders, cellulitis)
     if (r > 150 && r > g && r > b) {
       if ((r - g) > 20 && (r - b) > 30) {
         return true;
       }
     }
 
-    // 3. YCbCr Transformation calibrated for Fitzpatrick III-V South Asian skin tones
     final double y = 0.299 * r + 0.587 * g + 0.114 * b;
     final double cb = 128.0 - (0.168736 * r) - (0.331264 * g) + (0.5 * b);
     final double cr = 128.0 + (0.5 * r) - (0.418688 * g) - (0.081312 * b);
@@ -641,7 +545,6 @@ class ImageQualityGate {
       return true;
     }
 
-    // 4. Normalized RGB space check for South Asian demographics
     final double rgbSum = r + g + b;
     if (rgbSum > 40.0) {
       final double nr = r / rgbSum;
@@ -653,7 +556,6 @@ class ImageQualityGate {
       }
     }
 
-    // 5. Broad chromaticity fallback
     final double max = math.max(r, math.max(g, b)) / 255.0;
     final double min = math.min(r, math.min(g, b)) / 255.0;
     final double delta = max - min;
@@ -681,7 +583,6 @@ class ImageQualityGate {
     return (h >= 0.0 && h <= 65.0) || (h >= 320.0 && h <= 360.0);
   }
 
-  /// Calculates the ratio of pixels matching human skin tones across the image.
   static double computeFitzpatrickSkinRatio(img.Image image) {
     final stepX = math.max(1, image.width ~/ 64);
     final stepY = math.max(1, image.height ~/ 64);

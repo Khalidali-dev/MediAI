@@ -25,8 +25,6 @@ class IotSerialRepositoryImpl implements IotSerialRepository {
       _latestTelemetry = model;
       _telemetryController.add(model);
 
-      // Synchronize with existing clinical services (Guardrails, PDF reports, Skin Triage)
-      // Guard: Strictly prevent zeroed or finger-lifted telemetry from polluting clinical storage
       try {
         if (model.finger && model.bpm > 40 && model.spo2 > 70) {
           final vitals = model.toVitalsReading(
@@ -69,7 +67,6 @@ class IotSerialRepositoryImpl implements IotSerialRepository {
 
   @override
   Future<void> sendData(String data) => _dataSource.writeData(data);
-
 
   @override
   IotTelemetryEntity? get latestTelemetry => _latestTelemetry;

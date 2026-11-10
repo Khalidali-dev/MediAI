@@ -109,7 +109,7 @@ class _AuthPageState extends State<AuthPage>
       setState(() => _isLoading = false);
 
       if (res.success) {
-        // Also sync patient profile name if empty or default
+
         final current = PatientProfileService.profile;
         if (current.name.isEmpty || current.name == 'Clinical Patient') {
           PatientProfileService.saveProfile(
@@ -165,8 +165,8 @@ class _AuthPageState extends State<AuthPage>
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: const SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.light, // White icons on Android
-            statusBarBrightness: Brightness.dark, // White icons on iOS
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
           ),
           child: Directionality(
             textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
@@ -183,7 +183,7 @@ class _AuthPageState extends State<AuthPage>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Top App Branding
+
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -232,7 +232,6 @@ class _AuthPageState extends State<AuthPage>
                       ),
                       const SizedBox(height: 28),
 
-                      // Card Container
                       Container(
                         constraints: const BoxConstraints(maxWidth: 440),
                         padding: const EdgeInsets.all(24),
@@ -254,7 +253,7 @@ class _AuthPageState extends State<AuthPage>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                // Tab Switcher
+
                                 Container(
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFF1F5F7),
@@ -332,7 +331,6 @@ class _AuthPageState extends State<AuthPage>
                                 ),
                                 const SizedBox(height: 22),
 
-                                // Full Name (Sign Up only)
                                 if (!_isLogin) ...[
                                   TextFormField(
                                     controller: _nameController,
@@ -363,7 +361,6 @@ class _AuthPageState extends State<AuthPage>
                                   const SizedBox(height: 14),
                                 ],
 
-                                // Email Field
                                 TextFormField(
                                   controller: _emailController,
                                   keyboardType: TextInputType.emailAddress,
@@ -396,7 +393,6 @@ class _AuthPageState extends State<AuthPage>
                                 ),
                                 const SizedBox(height: 14),
 
-                                // Phone (Sign up only)
                                 if (!_isLogin) ...[
                                   TextFormField(
                                     controller: _phoneController,
@@ -421,7 +417,6 @@ class _AuthPageState extends State<AuthPage>
                                   const SizedBox(height: 14),
                                 ],
 
-                                // Password Field
                                 TextFormField(
                                   controller: _passwordController,
                                   obscureText: _obscurePassword,
@@ -462,7 +457,6 @@ class _AuthPageState extends State<AuthPage>
                                 ),
                                 const SizedBox(height: 22),
 
-                                // Submit Button
                                 ElevatedButton(
                                   onPressed: _isLoading
                                       ? null
@@ -504,7 +498,6 @@ class _AuthPageState extends State<AuthPage>
 
                                 const SizedBox(height: 14),
 
-                                // Quick Guest / Skip for local offline convenience
                                 OutlinedButton.icon(
                                   onPressed: () {
                                     Navigator.of(context).pushReplacement(
@@ -546,7 +539,7 @@ class _AuthPageState extends State<AuthPage>
                       ),
 
                       const SizedBox(height: 18),
-                      // Language Selector Switcher
+
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [

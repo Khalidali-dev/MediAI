@@ -1,0 +1,1 @@
+ /Users/khalid/Flutter\ Projects/Freelance/MediAI/.dart_tool/flutter_build/4e770f06651650f9b4fd21647431a3df/build_hooks_result.json:  /Users/khalid/Development/flutter/bin/cache/dart-sdk/version /Users/khalid/Flutter\ Projects/Freelance/MediAI/.dart_tool/package_config.json /Users/khalid/Flutter\ Projects/Freelance/MediAI/pubspec.yaml

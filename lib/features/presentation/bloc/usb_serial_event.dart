@@ -53,19 +53,16 @@ class ToggleRawConsole extends UsbSerialEvent {
   const ToggleRawConsole();
 }
 
-/// Internal stream event dispatched when incoming telemetry is parsed
 class UsbTelemetryReceived extends UsbSerialEvent {
   final IotTelemetryEntity telemetry;
   const UsbTelemetryReceived(this.telemetry);
 }
 
-/// Internal stream event dispatched when connection status changes
 class UsbStatusChanged extends UsbSerialEvent {
   final DualModeConnectionStatus status;
   const UsbStatusChanged(this.status);
 }
 
-/// Internal stream event dispatched when raw serial string arrives
 class UsbRawLogReceived extends UsbSerialEvent {
   final String logLine;
   const UsbRawLogReceived(this.logLine);

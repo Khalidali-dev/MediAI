@@ -15,13 +15,12 @@ class IotTelemetryModel extends IotTelemetryEntity {
     super.packetSequence = 0,
   });
 
-  /// Robust JSON parser that handles fragmented, type-coerced, or noisy payloads
   factory IotTelemetryModel.fromMap(
     Map<String, dynamic> map, {
     String devicePort = 'USB-CDC',
     int packetSequence = 0,
   }) {
-    // Parse 'finger' (boolean, numeric flag 1/0, or string)
+
     bool parsedFinger = false;
     final rawFinger = map['finger'];
     if (rawFinger is bool) {
@@ -32,7 +31,6 @@ class IotTelemetryModel extends IotTelemetryEntity {
       parsedFinger = rawFinger.toLowerCase() == 'true' || rawFinger == '1';
     }
 
-    // Parse 'bpm' / 'hr'
     int parsedBpm = 0;
     final rawBpm = map['bpm'] ?? map['hr'] ?? map['heartRate'];
     if (rawBpm is num) {
@@ -41,7 +39,6 @@ class IotTelemetryModel extends IotTelemetryEntity {
       parsedBpm = int.tryParse(rawBpm) ?? (double.tryParse(rawBpm)?.round() ?? 0);
     }
 
-    // Parse 'spo2' / 'o2'
     int parsedSpo2 = 0;
     final rawSpo2 = map['spo2'] ?? map['o2'] ?? map['oxygen'];
     if (rawSpo2 is num) {
@@ -50,7 +47,6 @@ class IotTelemetryModel extends IotTelemetryEntity {
       parsedSpo2 = int.tryParse(rawSpo2) ?? (double.tryParse(rawSpo2)?.round() ?? 0);
     }
 
-    // Parse 'temp' / 'temperature'
     double parsedTemp = 0.0;
     final rawTemp = map['temp'] ?? map['temperature'] ?? map['temp_obj'];
     if (rawTemp is num) {
@@ -59,7 +55,6 @@ class IotTelemetryModel extends IotTelemetryEntity {
       parsedTemp = double.tryParse(rawTemp) ?? 0.0;
     }
 
-    // Parse 'status'
     String parsedStatus = 'MEASURING';
     final rawStatus = map['status'];
     if (rawStatus != null && rawStatus.toString().trim().isNotEmpty) {
@@ -81,7 +76,6 @@ class IotTelemetryModel extends IotTelemetryEntity {
     );
   }
 
-  /// Parses a raw JSON string with boundary sanitization
   static IotTelemetryModel? tryParseJson(
     String rawJsonString, {
     String devicePort = 'USB-CDC',
@@ -125,7 +119,6 @@ class IotTelemetryModel extends IotTelemetryEntity {
 
   String toJson() => json.encode(toMap());
 
-  /// Seamlessly bridges to existing IotVitalsReading used by clinical guardrails & triage engine
   IotVitalsReading toVitalsReading({String? deviceId, String? deviceName}) {
     return IotVitalsReading(
       heartRate: finger ? bpm : 0,
@@ -135,7 +128,7 @@ class IotTelemetryModel extends IotTelemetryEntity {
       timestamp: timestamp,
       deviceId: deviceId ?? 'BIOMETRIC-SCANNER',
       deviceName: deviceName ?? 'MediScanAI Biometric Scanner',
-      batteryLevel: 100, // USB powered
+      batteryLevel: 100,
       isSimulated: false,
       ambientTempCelsius: 28.0,
       irSkinTempCelsius: temp,

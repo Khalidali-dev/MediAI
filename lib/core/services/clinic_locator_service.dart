@@ -19,11 +19,8 @@ class ClinicLocatorService {
     ),
   );
 
-  /// Comprehensive pre-seeded offline Pakistani medical centers (DHQ, Allied, THQ,
-  /// tertiary university hospitals, and dedicated dermatology centers).
-  /// Provides 0-latency instant offline results without waiting for slow Overpass APIs.
   static const List<ClinicRecommendation> defaultPakistaniMedicalCenters = [
-    // Faisalabad
+
     ClinicRecommendation(
       id: 'pk_med_allied_fsd',
       name: 'Allied Hospital Faisalabad',
@@ -73,7 +70,6 @@ class ClinicLocatorService {
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=31.4190,73.0780',
     ),
 
-    // Lahore
     ClinicRecommendation(
       id: 'pk_med_mayo_lhr',
       name: 'Mayo Hospital (KEMU) Lahore',
@@ -123,7 +119,6 @@ class ClinicLocatorService {
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=31.5529,74.3184',
     ),
 
-    // Rawalpindi / Islamabad
     ClinicRecommendation(
       id: 'pk_med_pims_isb',
       name: 'Pakistan Institute of Medical Sciences (PIMS)',
@@ -161,7 +156,6 @@ class ClinicLocatorService {
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=33.5975,73.0543',
     ),
 
-    // Karachi
     ClinicRecommendation(
       id: 'pk_med_jpmc_khi',
       name: 'Jinnah Postgraduate Medical Centre (JPMC)',
@@ -199,7 +193,6 @@ class ClinicLocatorService {
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=25.3960,68.3718',
     ),
 
-    // Multan
     ClinicRecommendation(
       id: 'pk_med_nishtar_mul',
       name: 'Nishtar Hospital Multan',
@@ -225,7 +218,6 @@ class ClinicLocatorService {
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=30.2091,71.4682',
     ),
 
-    // Peshawar
     ClinicRecommendation(
       id: 'pk_med_lrh_pew',
       name: 'Lady Reading Hospital (LRH) Peshawar',
@@ -251,7 +243,6 @@ class ClinicLocatorService {
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=33.9981,71.4872',
     ),
 
-    // Quetta
     ClinicRecommendation(
       id: 'pk_med_bmc_qta',
       name: 'Bolan Medical Complex Hospital Quetta',
@@ -277,7 +268,6 @@ class ClinicLocatorService {
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=30.1920,67.0110',
     ),
 
-    // Gujranwala / Sialkot / Sargodha
     ClinicRecommendation(
       id: 'pk_med_dhq_grw',
       name: 'DHQ Teaching Hospital Gujranwala',
@@ -316,12 +306,10 @@ class ClinicLocatorService {
     ),
   ];
 
-  /// Returns instant pre-seeded offline Pakistani medical centers sorted by
-  /// distance to the requested latitude/longitude.
   static List<ClinicRecommendation> getOfflineCachedClinics(
     double lat,
     double lng, {
-    double radiusMeters = 250000, // Wide radius to always provide nearest clinics
+    double radiusMeters = 250000,
   }) {
     final List<ClinicRecommendation> computed = [];
 
@@ -358,9 +346,6 @@ class ClinicLocatorService {
     return computed;
   }
 
-  /// Instant nearby clinics resolver.
-  /// 1. Immediately returns cached offline Pakistani medical centers (0-latency).
-  /// 2. If online and requested, falls back gracefully to Overpass API without blocking.
   static Future<List<ClinicRecommendation>> getNearbyClinics(
     double lat,
     double lng, {
@@ -368,15 +353,13 @@ class ClinicLocatorService {
     Dio? dioClient,
     bool forceOfflineOnly = false,
   }) async {
-    // 1. Immediately compute offline cached centers
+
     final offlineClinics = getOfflineCachedClinics(lat, lng);
 
     if (forceOfflineOnly) {
       return offlineClinics;
     }
 
-    // Attempt rapid online query with strict 3-second timeout, but immediately fallback
-    // to offline list if network fails or takes too long.
     final client = dioClient ?? _dio;
     final radius = radiusMeters.toInt();
     final query = '''
@@ -555,7 +538,7 @@ out center tags;
   }) async {
     final pos = await LocationService.instance.getCurrentCoordinates();
     if (pos == null) {
-      // Return default Pakistani clinics centered around Faisalabad/Punjab as central reference
+
       return getOfflineCachedClinics(31.4239, 73.0845);
     }
     return getNearbyClinics(

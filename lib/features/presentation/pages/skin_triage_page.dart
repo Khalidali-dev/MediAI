@@ -478,7 +478,7 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Cross-Feature Clinical Session: Attached Vitals Banner
+
                       BlocBuilder<ClinicalSessionBloc, ClinicalSessionState>(
                         builder: (context, session) {
                           if (session.isVitalsAttached &&
@@ -1187,10 +1187,7 @@ class _SkinTriagePageState extends State<SkinTriagePage> {
     bool isUrdu,
   ) {
     final currentAnalysis = skinAnalysis;
-    // The report generation button MUST be fully enabled whenever:
-    // 1. The scan is NOT "Invalid" or "Rejected" (not non_skin, not universalInconclusive, not inconclusiveRescan)
-    // 2. The state is either Primary Diagnosis (high confidence) OR Differential Assessment (Top-3 conditions present)
-    // 3. A body location chip is selected (e.g., "Right Arm" is active).
+
     final bool isEligibleTriageState = currentAnalysis != null &&
         !currentAnalysis.isNonSkin &&
         !currentAnalysis.isInconclusive &&

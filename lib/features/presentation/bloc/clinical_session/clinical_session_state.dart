@@ -1,12 +1,12 @@
 import '../../../domain/domain.dart';
 
 class ClinicalSessionState {
-  final VitalsSnapshot? vitals;       // Heart rate, SpO2, Temperature, CapturedAt
-  final SkinScanResult? skinResult;   // ImagePath, ConditionName, Confidence, Severity, LesionType
+  final VitalsSnapshot? vitals;
+  final SkinScanResult? skinResult;
   final UnifiedClinicalReport? report;
   final bool isVitalsAttached;
   final bool isSkinScanAttached;
-  final SessionStatus status;        // idle, capturing, readyForSynthesis, completed
+  final SessionStatus status;
   final String? errorMessage;
 
   const ClinicalSessionState({

@@ -51,12 +51,6 @@ class DrapMedicationItem {
   }
 }
 
-/// Standalone embedded database of Drug Regulatory Authority of Pakistan (DRAP)
-/// approved over-the-counter (OTC) dermatological topicals and soothing formulations.
-/// 
-/// Replaces unstable external cloud APIs (e.g. OpenFDA) with deterministic
-/// local brand and generic mappings, providing instant bilingual (English/Urdu)
-/// self-care guidance without internet dependency.
 class DrapPharmacologyService {
   DrapPharmacologyService._internal();
   static final DrapPharmacologyService instance = DrapPharmacologyService._internal();
@@ -76,7 +70,7 @@ class DrapPharmacologyService {
   }
 
   static const List<DrapMedicationItem> _database = [
-    // 1. Canesten (Clotrimazole 1%)
+
     DrapMedicationItem(
       genericName: 'Clotrimazole',
       brandNames: ['Canesten', 'Dermaspor', 'Surfak'],
@@ -104,7 +98,6 @@ class DrapPharmacologyService {
           'متاثرہ حصے کو صاف اور خشک رکھیں۔ ڈھیلے سوتی کپڑے پہنیں اور تولیہ الگ رکھیں۔',
     ),
 
-    // 2. Lamisil (Terbinafine HCl 1%)
     DrapMedicationItem(
       genericName: 'Terbinafine Hydrochloride',
       brandNames: ['Lamisil', 'Terbisil', 'Fungisil'],
@@ -130,7 +123,6 @@ class DrapPharmacologyService {
           'روزانہ جرابیں تبدیل کریں اور نہانے کے بعد انگلیوں کے درمیان کی جگہ خشک رکھیں۔',
     ),
 
-    // 3. Brevoxyl (Benzoyl Peroxide 4%)
     DrapMedicationItem(
       genericName: 'Benzoyl Peroxide',
       brandNames: ['Brevoxyl', 'Benzac AC', 'PanOxyl'],
@@ -156,7 +148,6 @@ class DrapPharmacologyService {
           'دانوں کو نوچنے یا دبانے سے گریز کریں۔ دن میں دو بار آئل فری فیس واش استعمال کریں۔',
     ),
 
-    // 4. Dalacin T (Clindamycin Phosphate 1% - PRESCRIPTION GATED)
     DrapMedicationItem(
       genericName: 'Clindamycin Phosphate',
       brandNames: ['Dalacin T', 'Clindacin', 'Acnesol'],
@@ -182,7 +173,6 @@ class DrapPharmacologyService {
           'ماہر امراض جلد سے باقاعدہ معائنہ کروائیں۔ بیک وقت کئی اینٹی بائیوٹکس لگانے سے پرہیز کریں۔',
     ),
 
-    // 5. Scabite (Permethrin 5%)
     DrapMedicationItem(
       genericName: 'Permethrin',
       brandNames: ['Scabite', 'Loxit', 'Permethrin Lotion'],
@@ -208,7 +198,6 @@ class DrapPharmacologyService {
           'تمام بستر کی چادریں اور کپڑے گرم پانی میں دھوئیں یا 3 دن کے لیے پلاسٹک بیگ میں بند رکھیں۔',
     ),
 
-    // 6. Cortiderm (Hydrocortisone 1%)
     DrapMedicationItem(
       genericName: 'Hydrocortisone',
       brandNames: ['Cortiderm', 'Hydrocortisone Cream', 'Efcortelan'],
@@ -234,7 +223,6 @@ class DrapPharmacologyService {
           'جلد کی نمی بحال رکھنے کے لیے موئسچرائزنگ لوشن باقاعدگی سے لگائیں۔',
     ),
 
-    // 7. Polyfax (Polymyxin B + Bacitracin)
     DrapMedicationItem(
       genericName: 'Polymyxin B Sulfate + Bacitracin Zinc',
       brandNames: ['Polyfax', 'Polyfax Plus'],
@@ -261,7 +249,6 @@ class DrapPharmacologyService {
           'زخم کو گندے ہاتھوں سے نہ چھوئیں۔ زخم صاف اور خشک رکھیں۔',
     ),
 
-    // 8. Calamox (Calamine + Zinc Oxide)
     DrapMedicationItem(
       genericName: 'Calamine + Zinc Oxide',
       brandNames: ['Calamox', 'Calamine Lotion'],
@@ -287,17 +274,15 @@ class DrapPharmacologyService {
     ),
   ];
 
-  /// Loads json data from assets if available, gracefully caching locally.
   Future<void> loadLocalDatabase() async {
     try {
       final jsonStr = await rootBundle.loadString('assets/data/pak_clinical_db.json');
       jsonDecode(jsonStr);
     } catch (_) {
-      // Offline hardcoded database remains primary deterministic source
+
     }
   }
 
-  /// Queries the embedded DRAP database for a medication by brand or generic name.
   DrapMedicationItem? findMedicationByName(String name) {
     if (name.trim().isEmpty) return null;
     for (final item in _database) {
@@ -308,14 +293,10 @@ class DrapPharmacologyService {
     return null;
   }
 
-  /// Finds DRAP-approved OTC formulations recommended for a specific clinical condition.
-  /// 
-  /// High-risk classes (Melanoma, Malignant Lesions, Bullous Disease, Systemic Disease, Vasculitis)
-  /// must NEVER show OTC medication suggestions.
   List<DrapMedicationItem> findMedicationsForCondition(String conditionName) {
     if (conditionName.trim().isEmpty) return const [];
     if (isSevereHighRiskClass(conditionName)) {
-      return const []; // Strictly zero OTC medications for high-risk severe pathology
+      return const [];
     }
 
     return _database
@@ -323,7 +304,6 @@ class DrapPharmacologyService {
         .toList();
   }
 
-  /// Formats a complete bilingual drug safety profile for a patient-reported medication.
   String formatDrugSafetyGuidance(String medicationName) {
     final clean = medicationName.trim();
     if (clean.isEmpty) return 'No medication specified.';
@@ -349,7 +329,6 @@ class DrapPharmacologyService {
         'Verify with a registered local pharmacist before topical application.';
   }
 
-  /// Generates a structured Urdu safety summary for a medication.
   String generateUrduDrugGuidance(String medicationName) {
     final clean = medicationName.trim();
     if (clean.isEmpty) return 'کوئی دوا درج نہیں کی گئی۔';
@@ -369,10 +348,6 @@ class DrapPharmacologyService {
     return 'ڈریپ (DRAP) ریکارڈ میں "$clean" کے لیے کوئی خاص ممانعت درج نہیں۔ استعمال سے پہلے قریبی فارماسسٹ سے تصدیق کر لیں۔';
   }
 
-  /// Generates instant bilingual recommended OTC self-care formulations for a diagnosed lesion.
-  /// 
-  /// High-risk classes (Melanoma, Malignant Lesions, Bullous Disease, Systemic Disease, Vasculitis)
-  /// must NEVER show OTC medication suggestions.
   ({String en, String ur}) getRecommendedTopicalsForCondition(String conditionName) {
     if (isSevereHighRiskClass(conditionName)) {
       return (

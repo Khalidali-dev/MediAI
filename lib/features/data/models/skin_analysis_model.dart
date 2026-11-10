@@ -188,8 +188,6 @@ class SkinAnalysisModel {
     );
   }
 
-  /// Normalized exponential sharpener: P_sharp_i = (P_i ^ power) / SUM(P_j ^ power)
-  /// Restores realistic clinical confidence margins (boosting valid 26% predictions to ~40-48%).
   static List<double> sharpenProbabilities(
     List<double> probabilities, {
     double power = 1.30,
@@ -228,11 +226,6 @@ class SkinAnalysisModel {
 
     rawIndexedScores.sort((a, b) => b.score.compareTo(a.score));
 
-    // 2. Enforce Strict Model-Level Non-Skin Fallback:
-    // When TFLite outputs the 24 classes:
-    // If the raw probability of non_skin is >= 0.12, OR if non_skin ranks in the Top-3:
-    //   - Forbid any Differential Assessment card.
-    //   - Return "Invalid or Inconclusive Scan".
     bool isNonSkinInTop3 = false;
     for (int i = 0; i < math.min(3, rawIndexedScores.length); i++) {
       final l = (rawIndexedScores[i].index < labels.length)
@@ -261,7 +254,6 @@ class SkinAnalysisModel {
       );
     }
 
-    // Extract raw disease scores (excluding non_skin)
     final rawSkinScores = rawIndexedScores.where((item) {
       final l = (item.index < labels.length)
           ? labels[item.index].trim().toLowerCase()
@@ -289,8 +281,6 @@ class SkinAnalysisModel {
       );
     }
 
-    // ONLY IF the image passes checks, apply probability sharpening:
-    // P_sharp_i = (P_i ^ 1.30) / SUM(P_j ^ 1.30)
     final double power = 1.30;
     double skinPoweredSum = 0.0;
     for (final item in rawSkinScores) {
@@ -342,14 +332,6 @@ class SkinAnalysisModel {
 
     final double sharpenedTop1 = primary.rawScore;
 
-    // 4. Consistent Triage Routing:
-    // - Tier 1: Primary Diagnosis (Sharpened Top-1 >= 45%):
-    //   * Render primary disease card with bilingual text and DRAP OTC / Clinical referral alerts.
-    // - Tier 2: Differential Assessment (Sharpened Top-1 between 22% and 44%):
-    //   * Display Top-3 differential cards.
-    // - Tier 3: Indeterminate / Low Confidence (Sharpened Top-1 < 22%):
-    //   * Display "Indeterminate Scan" card.
-
     if (sharpenedTop1 < 0.22) {
       final pct = (sharpenedTop1 * 100).clamp(0.0, 100.0);
       const indeterminateTitle = 'Indeterminate Scan';
@@ -383,7 +365,6 @@ class SkinAnalysisModel {
     final layman = ClinicalTerminologyMapper.mapToLayman(primary.conditionName);
     final String risk = SkinRiskClassifier.determineRiskLevel(primary.conditionName);
 
-    // Severe Pathology & Doctor Recommendation Protocol:
     final bool isSevere = DrapPharmacologyService.isSevereHighRiskClass(primary.conditionName);
     const criticalWarning = DrapPharmacologyService.criticalReferralBanner;
 
@@ -399,9 +380,6 @@ class SkinAnalysisModel {
               e.value >= 0.15;
         });
 
-    // Tier 1 vs Tier 2:
-    // Tier 1: Primary Diagnosis (Sharpened Top-1 >= 45%):
-    // Tier 2: Differential Assessment (Sharpened Top-1 between 22% and 44%):
     final bool isDifferential = sharpenedTop1 < 0.45;
 
     final String displayEn = isDifferential

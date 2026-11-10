@@ -52,7 +52,6 @@ class UsbSerialState {
   bool get hasFinger => currentTelemetry?.finger ?? false;
   bool get hasLockedSnapshot => lockedSnapshot != null;
 
-  /// Returns the current active stable vitals or the locked persistent snapshot
   VitalsSnapshot? get activeOrLockedSnapshot {
     if (hasFinger && currentTelemetry != null && currentTelemetry!.bpm > 0) {
       return VitalsSnapshot(

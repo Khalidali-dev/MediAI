@@ -39,7 +39,6 @@ class IotVitalsService {
   List<IotDeviceModel> get discoveredDevices =>
       List.unmodifiable(_discoveredDevices);
 
-
   BluetoothDevice? _activeBleDevice;
   StreamSubscription<List<ScanResult>>? _scanSubscription;
   StreamSubscription<BluetoothConnectionState>? _deviceStateSubscription;
@@ -259,7 +258,6 @@ class IotVitalsService {
   Future<void> disconnectDevice() async {
     _updateConnectionState(IotConnectionState.disconnecting);
 
-
     try {
       await _activeBleDevice?.disconnect();
     } catch (_) {}
@@ -274,14 +272,12 @@ class IotVitalsService {
     _updateConnectionState(IotConnectionState.disconnected);
   }
 
-
   void _broadcastReading(IotVitalsReading reading) {
     _latestReading = reading;
     _vitalsController.add(reading);
     _saveLatestReading(reading);
   }
 
-  /// Ingests readings from external sources such as USB CDC or BLE biometric scanner
   void recordExternalVitals(IotVitalsReading reading) {
     if (reading.heartRate > 40 && reading.spo2 > 70) {
       _broadcastReading(reading);

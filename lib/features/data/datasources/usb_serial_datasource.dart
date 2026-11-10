@@ -401,12 +401,10 @@ class UsbSerialDataSourceImpl implements IUsbSerialDataSource {
 
     final decodedResult = _frameDecoder!.processBytes(bytes);
 
-    // Broadcast raw frames for diagnostic terminal
     for (final rawFrame in decodedResult.rawFrames) {
       _log('RX [$channel]: $rawFrame');
     }
 
-    // Broadcast validated telemetry entities
     for (final telemetry in decodedResult.validTelemetry) {
       _packetsReceived++;
       _updateStatus(DualModeConnectionStatus.streaming);
@@ -415,7 +413,6 @@ class UsbSerialDataSourceImpl implements IUsbSerialDataSource {
       }
     }
 
-    // Track malformed fragments
     if (decodedResult.malformedFrames.isNotEmpty) {
       _errorsCount += decodedResult.malformedFrames.length;
       for (final bad in decodedResult.malformedFrames) {

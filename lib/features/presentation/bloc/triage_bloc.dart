@@ -156,10 +156,9 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
       return;
     }
 
-
     final isOnline = await NetworkConnectivityService.isNetworkAvailable();
     if (!isOnline) {
-      // Offline Edge Mode: save draft record locally for syncing when connectivity returns
+
       final draft = TriageDraft(
         id: 'draft_${DateTime.now().millisecondsSinceEpoch}',
         imagePath: _currentSkinAnalysis!.imagePath,

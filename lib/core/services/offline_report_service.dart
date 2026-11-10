@@ -3,7 +3,6 @@ import 'clinical_guardrails_service.dart';
 import 'drap_pharmacology_service.dart';
 import '../models/iot_vitals_model.dart';
 
-/// Clinical Report model generated completely offline without any cloud API.
 class ClinicalReport {
   final String summary;
   final List<String> observations;
@@ -43,7 +42,6 @@ class ClinicalReport {
   };
 }
 
-/// Clinical template for offline deterministic report synthesis.
 class OfflineClinicalTemplate {
   final String conditionKey;
   final String summaryEn;
@@ -68,14 +66,11 @@ class OfflineClinicalTemplate {
   });
 }
 
-/// 100% Offline Report Service.
-/// Eliminates all external cloud API and remote LLM endpoints.
-/// Executes deterministically with 0-second latency across all 24 classes.
 class OfflineReportService {
   OfflineReportService._();
 
   static const Map<String, OfflineClinicalTemplate> clinicalTemplates = {
-    // 1. Acne and Rosacea Photos
+
     'Acne and Rosacea Photos': OfflineClinicalTemplate(
       conditionKey: 'Acne and Rosacea Photos',
       isHighRisk: false,
@@ -112,7 +107,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 2. Actinic Keratosis Basal Cell Carcinoma and other Malignant Lesions
     'Actinic Keratosis Basal Cell Carcinoma and other Malignant Lesions':
         OfflineClinicalTemplate(
       conditionKey:
@@ -150,7 +144,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 3. Atopic Dermatitis Photos
     'Atopic Dermatitis Photos': OfflineClinicalTemplate(
       conditionKey: 'Atopic Dermatitis Photos',
       isHighRisk: false,
@@ -187,7 +180,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 4. Bullous Disease Photos
     'Bullous Disease Photos': OfflineClinicalTemplate(
       conditionKey: 'Bullous Disease Photos',
       isHighRisk: true,
@@ -223,7 +215,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 5. Cellulitis Impetigo and other Bacterial Infections
     'Cellulitis Impetigo and other Bacterial Infections':
         OfflineClinicalTemplate(
       conditionKey: 'Cellulitis Impetigo and other Bacterial Infections',
@@ -260,7 +251,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 6. Eczema Photos
     'Eczema Photos': OfflineClinicalTemplate(
       conditionKey: 'Eczema Photos',
       isHighRisk: false,
@@ -297,7 +287,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 7. Exanthems and Drug Eruptions
     'Exanthems and Drug Eruptions': OfflineClinicalTemplate(
       conditionKey: 'Exanthems and Drug Eruptions',
       isHighRisk: true,
@@ -333,7 +322,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 8. Hair Loss Photos Alopecia and other Hair Diseases
     'Hair Loss Photos Alopecia and other Hair Diseases':
         OfflineClinicalTemplate(
       conditionKey: 'Hair Loss Photos Alopecia and other Hair Diseases',
@@ -371,7 +359,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 9. Herpes HPV and other STDs Photos
     'Herpes HPV and other STDs Photos': OfflineClinicalTemplate(
       conditionKey: 'Herpes HPV and other STDs Photos',
       isHighRisk: true,
@@ -407,7 +394,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 10. Light Diseases and Disorders of Pigmentation
     'Light Diseases and Disorders of Pigmentation': OfflineClinicalTemplate(
       conditionKey: 'Light Diseases and Disorders of Pigmentation',
       isHighRisk: false,
@@ -444,7 +430,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 11. Lupus and other Connective Tissue diseases
     'Lupus and other Connective Tissue diseases': OfflineClinicalTemplate(
       conditionKey: 'Lupus and other Connective Tissue diseases',
       isHighRisk: true,
@@ -480,7 +465,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 12. Melanoma Skin Cancer Nevi and Moles
     'Melanoma Skin Cancer Nevi and Moles': OfflineClinicalTemplate(
       conditionKey: 'Melanoma Skin Cancer Nevi and Moles',
       isHighRisk: true,
@@ -516,7 +500,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 13. Nail Fungus and other Nail Disease
     'Nail Fungus and other Nail Disease': OfflineClinicalTemplate(
       conditionKey: 'Nail Fungus and other Nail Disease',
       isHighRisk: false,
@@ -553,7 +536,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 14. Poison Ivy Photos and other Contact Dermatitis
     'Poison Ivy Photos and other Contact Dermatitis': OfflineClinicalTemplate(
       conditionKey: 'Poison Ivy Photos and other Contact Dermatitis',
       isHighRisk: false,
@@ -590,7 +572,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 15. Psoriasis pictures Lichen Planus and related diseases
     'Psoriasis pictures Lichen Planus and related diseases':
         OfflineClinicalTemplate(
       conditionKey: 'Psoriasis pictures Lichen Planus and related diseases',
@@ -628,7 +609,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 16. Scabies Lyme Disease and other Infestations and Bites
     'Scabies Lyme Disease and other Infestations and Bites':
         OfflineClinicalTemplate(
       conditionKey: 'Scabies Lyme Disease and other Infestations and Bites',
@@ -666,7 +646,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 17. Seborrheic Keratoses and other Benign Tumors
     'Seborrheic Keratoses and other Benign Tumors': OfflineClinicalTemplate(
       conditionKey: 'Seborrheic Keratoses and other Benign Tumors',
       isHighRisk: false,
@@ -702,7 +681,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 18. Systemic Disease
     'Systemic Disease': OfflineClinicalTemplate(
       conditionKey: 'Systemic Disease',
       isHighRisk: true,
@@ -738,7 +716,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 19. Tinea Ringworm Candidiasis and other Fungal Infections
     'Tinea Ringworm Candidiasis and other Fungal Infections':
         OfflineClinicalTemplate(
       conditionKey: 'Tinea Ringworm Candidiasis and other Fungal Infections',
@@ -776,7 +753,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 20. Urticaria Hives
     'Urticaria Hives': OfflineClinicalTemplate(
       conditionKey: 'Urticaria Hives',
       isHighRisk: false,
@@ -813,7 +789,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 21. Vascular Tumors
     'Vascular Tumors': OfflineClinicalTemplate(
       conditionKey: 'Vascular Tumors',
       isHighRisk: false,
@@ -849,7 +824,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 22. Vasculitis Photos
     'Vasculitis Photos': OfflineClinicalTemplate(
       conditionKey: 'Vasculitis Photos',
       isHighRisk: true,
@@ -885,7 +859,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 23. Warts Molluscum and other Viral Infections
     'Warts Molluscum and other Viral Infections': OfflineClinicalTemplate(
       conditionKey: 'Warts Molluscum and other Viral Infections',
       isHighRisk: false,
@@ -922,7 +895,6 @@ class OfflineReportService {
       ],
     ),
 
-    // 24. non_skin
     'non_skin': OfflineClinicalTemplate(
       conditionKey: 'non_skin',
       isHighRisk: false,
@@ -950,12 +922,11 @@ class OfflineReportService {
     ),
   };
 
-  /// Generates a complete 100% offline ClinicalReport with zero network dependencies.
   static ClinicalReport generate({
     required String conditionKey,
     required double confidence,
     required String bodyLocation,
-    required String language, // 'ur' or 'en'
+    required String language,
     IotVitalsReading? vitals,
   }) {
     final cleanKey = conditionKey.trim();
@@ -967,11 +938,9 @@ class OfflineReportService {
 
     final isUr = language == 'ur';
 
-    // Check high-risk or severe pathology
     final bool isSevere = template.isHighRisk ||
         DrapPharmacologyService.isSevereHighRiskClass(cleanKey);
 
-    // Guardrail evaluation for biosensor vitals
     final guardrailEval = ClinicalGuardrailsService.evaluate(
       conditionName: cleanKey,
       isHighRiskLesion: isSevere,

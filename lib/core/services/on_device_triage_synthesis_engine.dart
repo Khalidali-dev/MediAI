@@ -3,13 +3,6 @@ import '../models/iot_vitals_model.dart';
 import 'clinical_guardrails_service.dart';
 import 'drap_pharmacology_service.dart';
 
-/// 100% on-device zero-cloud clinical synthesis engine for MediAI / DermEdge.
-///
-/// Designed specifically for low-resource and rural clinics across Pakistan
-/// where internet connectivity is intermittent or absent.
-/// Generates deterministic, comprehensive bilingual (English and Urdu)
-/// clinical evaluations, DRAP pharmacology, and multi-modal biosensor
-/// telemetry cross-referencing without cloud reliance.
 class OnDeviceTriageSynthesisEngine {
   final DrapPharmacologyService _drapService;
 
@@ -28,9 +21,6 @@ class OnDeviceTriageSynthesisEngine {
   }) {
     final reportId = 'DP-EDGE-${DateTime.now().millisecondsSinceEpoch}';
 
-    // Explicit Non-Skin & Invalid Scan Interception:
-    // If the input is non-skin or invalid, terminate pipeline immediately.
-    // Do NOT display any dermatological guardrail, clinical taxonomy, or medical pharmacology.
     if (skinAnalysis.isNonSkin ||
         skinAnalysis.tier == TriageTier.universalInconclusive ||
         skinAnalysis.tier == TriageTier.nonSkin ||
@@ -57,12 +47,10 @@ class OnDeviceTriageSynthesisEngine {
     final taxonomy = ClinicalTerminologyMapper.getTaxonomy(skinAnalysis.conditionName);
     final laymanTerm = ClinicalTerminologyMapper.mapToLayman(skinAnalysis.conditionName);
 
-    // 1. Check Severe Pathology Protocol
     final bool isSevere = skinAnalysis.isSeverePathology ||
         DrapPharmacologyService.isSevereHighRiskClass(skinAnalysis.conditionName);
     const criticalReferralWarning = DrapPharmacologyService.criticalReferralBanner;
 
-    // 2. DRAP Pharmacology Module Integration
     String? drapGuidanceEn = drugSafetyDetails;
     String? drapGuidanceUr;
 
@@ -71,13 +59,10 @@ class OnDeviceTriageSynthesisEngine {
       drapGuidanceUr = _drapService.generateUrduDrugGuidance(medication.trim());
     }
 
-    // High-risk classes (Melanoma, Malignant Lesions, Bullous Disease, Systemic Disease, Vasculitis)
-    // must NEVER show OTC medication suggestions.
     final drapTopicals = _drapService.getRecommendedTopicalsForCondition(
       skinAnalysis.conditionName,
     );
 
-    // 3. Safe Clinical Guardrails: Cross-reference visual lesion severity with acute biosensor vitals
     final guardrailEval = ClinicalGuardrailsService.evaluate(
       conditionName: skinAnalysis.conditionName,
       isHighRiskLesion: skinAnalysis.isHighRisk || isSevere,
@@ -85,7 +70,6 @@ class OnDeviceTriageSynthesisEngine {
       vitals: vitals,
     );
 
-    // Determine effective risk level
     final String effectiveRisk;
     if (guardrailEval.isSystemicDistressFlagged) {
       effectiveRisk = 'Emergency';
@@ -99,7 +83,6 @@ class OnDeviceTriageSynthesisEngine {
       effectiveRisk = 'Low';
     }
 
-    // 4. Build Differential Assessment Breakdown (when top confidence < 45%)
     final bool isDifferential = skinAnalysis.confidence < 0.45 && skinAnalysis.confidence >= 0.22;
     final bool isIndeterminate = skinAnalysis.confidence < 0.22 || skinAnalysis.isIndeterminate;
 
@@ -122,7 +105,6 @@ class OnDeviceTriageSynthesisEngine {
       diffUr = '';
     }
 
-    // 5. Build Bilingual Synthesis
     final String synthesisEn;
     final String synthesisUr;
 
@@ -176,7 +158,6 @@ class OnDeviceTriageSynthesisEngine {
           '${drapTopicals.ur}$diffNoteUr';
     }
 
-    // 6. Clinical Recommendations & Protocol Steps
     final List<String> recsEn = [];
     final List<String> recsUr = [];
 
@@ -214,7 +195,6 @@ class OnDeviceTriageSynthesisEngine {
       recsUr.add('اگر ایک سے دو ہفتوں میں آرام نہ آئے تو قریبی معالج سے رجوع کریں۔');
     }
 
-    // 7. Clinical Observations Summary (English and Pure Urdu)
     final List<String> observations = [
       'Diagnostic Condition: ${taxonomy.benchmarkScientificName}',
       'Vernacular English: ${taxonomy.plainVernacularEn}',

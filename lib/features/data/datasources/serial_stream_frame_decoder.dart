@@ -15,9 +15,6 @@ class DecodedFrameResult {
   });
 }
 
-/// Robust stream frame decoder for USB Serial telemetry.
-/// Reassembles byte chunks, handles fragmented JSON strings terminated with `\n`,
-/// and provides buffer overrun protection.
 class SerialStreamFrameDecoder {
   final StringBuffer _buffer = StringBuffer();
   final int maxBufferSizeBytes;
@@ -29,7 +26,6 @@ class SerialStreamFrameDecoder {
     this.devicePort = 'USB-CDC',
   });
 
-  /// Processes raw incoming byte chunks from the USB Serial port
   DecodedFrameResult processBytes(Uint8List bytes) {
     if (bytes.isEmpty) {
       return const DecodedFrameResult(
@@ -39,12 +35,10 @@ class SerialStreamFrameDecoder {
       );
     }
 
-    // Decode with allowMalformed to survive line noise / glitchy start bytes
     final incomingString = utf8.decode(bytes, allowMalformed: true);
     return processChunk(incomingString);
   }
 
-  /// Processes text chunks (used directly or after byte decoding)
   DecodedFrameResult processChunk(String chunk) {
     if (chunk.isEmpty) {
       return const DecodedFrameResult(
@@ -56,21 +50,19 @@ class SerialStreamFrameDecoder {
 
     _buffer.write(chunk);
 
-    // Buffer Overrun Guard: If no newline is received and buffer exceeds limit,
-    // safely purge older bytes to prevent memory bloat
     if (_buffer.length > maxBufferSizeBytes) {
       final current = _buffer.toString();
       final lastNewline = current.lastIndexOf('\n');
       _buffer.clear();
       if (lastNewline != -1 && lastNewline < current.length - 1) {
-        // Keep partial trailing token after last newline
+
         _buffer.write(current.substring(lastNewline + 1));
       }
     }
 
     final accumulated = _buffer.toString();
     if (!accumulated.contains('\n')) {
-      // Frame still incomplete, waiting for more bytes
+
       return const DecodedFrameResult(
         rawFrames: [],
         validTelemetry: [],
@@ -78,11 +70,8 @@ class SerialStreamFrameDecoder {
       );
     }
 
-    // Split accumulated data on newlines
     final segments = accumulated.split('\n');
 
-    // The last segment is either empty (if ended exactly with \n)
-    // or is a partial fragment of the next incoming frame!
     final trailingFragment = segments.removeLast();
     _buffer.clear();
     _buffer.write(trailingFragment);
@@ -97,7 +86,6 @@ class SerialStreamFrameDecoder {
 
       rawFrames.add(sanitized);
 
-      // Attempt parsing JSON
       final parsed = IotTelemetryModel.tryParseJson(
         sanitized,
         devicePort: devicePort,
@@ -118,7 +106,6 @@ class SerialStreamFrameDecoder {
     );
   }
 
-  /// Flushes and resets the internal assembly buffer
   void reset() {
     _buffer.clear();
     _sequenceCounter = 0;

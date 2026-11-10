@@ -82,7 +82,7 @@ class _NearbyClinicsPageState extends State<NearbyClinicsPage> {
           });
         }
       } else {
-        // Instant offline fallback using central reference
+
         final results = ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
         if (mounted) {
           setState(() {

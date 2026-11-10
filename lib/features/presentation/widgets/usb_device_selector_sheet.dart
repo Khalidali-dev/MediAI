@@ -49,7 +49,7 @@ class _UsbDeviceSelectorSheetState extends State<UsbDeviceSelectorSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
+
           Row(
             children: [
               Container(
@@ -93,7 +93,6 @@ class _UsbDeviceSelectorSheetState extends State<UsbDeviceSelectorSheet> {
           ),
           const SizedBox(height: 14),
 
-          // Dual-Mode Toggle Pills
           Container(
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
@@ -170,7 +169,6 @@ class _UsbDeviceSelectorSheetState extends State<UsbDeviceSelectorSheet> {
           ),
           const SizedBox(height: 12),
 
-          // Context Banner
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
@@ -229,7 +227,6 @@ class _UsbDeviceSelectorSheetState extends State<UsbDeviceSelectorSheet> {
 
           const Divider(height: 20, color: Color(0xFF00382E)),
 
-          // Discovered Devices List
           Text(
             isBle ? 'Discovered BLE Biometric Nodes:' : 'Available USB Serial Endpoints:',
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white),

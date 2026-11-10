@@ -82,7 +82,7 @@ class VitalsMetricCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Header: Icon + Title + Trailing Badge
+
           Row(
             children: [
               Container(
@@ -110,7 +110,6 @@ class VitalsMetricCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          // Main Value & Unit
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -137,7 +136,6 @@ class VitalsMetricCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
 
-          // Status & Normal Range
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

@@ -52,14 +52,11 @@ class _PpgWaveformPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16));
 
-    // Clip to rounded border
     canvas.clipRRect(rrect);
 
-    // Dark high-contrast clinical background
     final bgPaint = Paint()..color = const Color(0xFF0A1917);
     canvas.drawRect(rect, bgPaint);
 
-    // Draw ECG/PPG Medical Grid
     _drawMedicalGrid(canvas, size);
 
     final midY = size.height * 0.62;
@@ -85,13 +82,13 @@ class _PpgWaveformPainter extends CustomPainter {
     double? leadingHeadY;
 
     if (!hasFinger || effectiveBpm == 0 || telemetryHistory.isEmpty) {
-      // Deterministic Flatline: Absolutely zero synthetic noise when finger is lifted
+
       path.moveTo(0, midY);
       path.lineTo(width, midY);
       leadingHeadX = width;
       leadingHeadY = midY;
     } else {
-      // Strictly Data-Driven: Plot authentic historical telemetry readings from physical MCU packets
+
       final validPoints = telemetryHistory.where((t) => t.finger && t.bpm > 0).toList();
       if (validPoints.length < 2) {
         path.moveTo(0, midY);
@@ -121,11 +118,9 @@ class _PpgWaveformPainter extends CustomPainter {
       }
     }
 
-    // Render path glow & crisp stroke
     canvas.drawPath(path, glowPaint);
     canvas.drawPath(path, wavePaint);
 
-    // Glowing scan head dot at the leading edge
     if (leadingHeadX != null && leadingHeadY != null) {
       final dotGlow = Paint()
         ..color = (hasFinger ? Colors.white : Colors.amber.shade200).withValues(alpha: 0.6)
@@ -136,12 +131,11 @@ class _PpgWaveformPainter extends CustomPainter {
       canvas.drawCircle(Offset(leadingHeadX, leadingHeadY), 2.5, dotSolid);
     }
 
-    // Overlay Header & Real-time Metadata
     _drawOverlayHUD(canvas, size, effectiveBpm);
   }
 
   void _drawMedicalGrid(Canvas canvas, Size size) {
-    // Subtle, low-noise clinical grid preventing visual clutter
+
     final minorPaint = Paint()
       ..color = const Color(0xFF004D40).withValues(alpha: 0.18)
       ..strokeWidth = 0.5;
@@ -163,7 +157,7 @@ class _PpgWaveformPainter extends CustomPainter {
   }
 
   void _drawOverlayHUD(Canvas canvas, Size size, int effectiveBpm) {
-    // 1. Live Status / Contact Indicator Badge (Right-aligned)
+
     final statusText = hasFinger && effectiveBpm > 0
         ? '$effectiveBpm BPM'
         : (hasFinger ? 'ACQUIRING' : 'NO SENSOR CONTACT');
@@ -224,7 +218,6 @@ class _PpgWaveformPainter extends CustomPainter {
       Offset(badgeOffset.dx + badgePaddingH, badgeOffset.dy + badgePaddingV),
     );
 
-    // 2. Lead / Channel Label (Left-aligned, constrained to prevent collision)
     final maxTitleWidth = (size.width - badgeWidth - 28).clamp(80.0, size.width);
     final titlePainter = TextPainter(
       text: const TextSpan(

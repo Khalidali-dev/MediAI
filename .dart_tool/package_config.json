@@ -1311,8 +1311,8 @@
     }
   ],
   "generator": "pub",
-  "generatorVersion": "3.13.5",
+  "generatorVersion": "3.13.7",
   "flutterRoot": "file:///Users/khalid/Development/flutter",
-  "flutterVersion": "3.47.7",
+  "flutterVersion": "3.47.8",
   "pubCache": "file:///Users/khalid/.pub-cache"
 }

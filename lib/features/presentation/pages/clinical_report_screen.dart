@@ -8,9 +8,6 @@ import '../bloc/clinical_session/clinical_session_bloc.dart';
 import '../bloc/clinical_session/clinical_session_state.dart';
 import '../widgets/emergency_red_flag_banner.dart';
 
-/// Clinical Report Screen
-/// Strictly ingests data from [ClinicalSessionState.vitals] (the immutable snapshot
-/// captured during session lock). It does NOT bind to the live telemetry stream.
 class ClinicalReportScreen extends StatelessWidget {
   final VoidCallback? onDone;
 
@@ -57,8 +54,6 @@ class ClinicalReportScreen extends StatelessWidget {
           final skin = sessionState.skinResult;
           final report = sessionState.report;
 
-          // Physiological Sanity Guard:
-          // If vitals are missing or zero, DO NOT flag medical bradycardia or hypoxia
           final bool hasValidVitals = vitals != null && vitals.bpm > 40 && vitals.spo2 > 70;
 
           final bool isBradycardia;
@@ -68,14 +63,14 @@ class ClinicalReportScreen extends StatelessWidget {
           final bool isTachycardia;
 
           if (hasValidVitals) {
-            // Evaluate actual hemodynamics: e.g. 81 BPM, 99% SpO2, 35.0°C -> Normal Baseline
+
             isBradycardia = vitals.bpm < 50;
             isHypoxia = vitals.spo2 < 90;
-            isFever = vitals.temperature > 36.5; // Elevated peripheral temperature
-            isHypothermia = vitals.temperature > 25.0 && vitals.temperature < 28.0; // Extreme peripheral cold only
+            isFever = vitals.temperature > 36.5;
+            isHypothermia = vitals.temperature > 25.0 && vitals.temperature < 28.0;
             isTachycardia = vitals.bpm > 115;
           } else {
-            // Vitals not recorded or unattached: evaluate ONLY the dermatological image
+
             isBradycardia = false;
             isHypoxia = false;
             isFever = false;
@@ -122,11 +117,10 @@ class ClinicalReportScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Session Status Pill
+
                   _buildSessionPill(isUrdu, hasValidVitals, vitals?.formattedCaptureTime),
                   const SizedBox(height: 12),
 
-                  // 2. Emergency Red Flag Banner (Triggered ONLY on genuine emergency, NEVER on zero vitals)
                   if (shouldShowEmergency)
                     EmergencyRedFlagBanner(
                       isUrdu: isUrdu,
@@ -134,11 +128,9 @@ class ClinicalReportScreen extends StatelessWidget {
                       vitalTriggers: vitalTriggers,
                     ),
 
-                  // 3. Dermatological Vision AI Section
                   if (skin != null) _buildDermatologyCard(skin, isUrdu),
                   const SizedBox(height: 14),
 
-                  // 4. Clinical Vitals Summary (Hemodynamic Baseline)
                   _buildVitalsSummaryCard(
                     vitals: vitals,
                     hasValidVitals: hasValidVitals,
@@ -151,7 +143,6 @@ class ClinicalReportScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
 
-                  // 5. Unified Multimodal Diagnostic Synthesis
                   if (report != null)
                     _buildReportSynthesisCard(report, isUrdu)
                   else if (skin != null)
@@ -159,7 +150,6 @@ class ClinicalReportScreen extends StatelessWidget {
 
                   const SizedBox(height: 20),
 
-                  // 6. Action Button: Return / Finish
                   SizedBox(
                     height: 48,
                     child: ElevatedButton(
@@ -532,7 +522,7 @@ class ClinicalReportScreen extends StatelessWidget {
   }
 
   Widget _buildReportSynthesisCard(dynamic report, bool isUrdu) {
-    // Sanitize any residual third-party model names in synthesis narrative to DermaPulse
+
     final String sanitizedSynthesis = (report.clinicalSynthesis as String)
         .replaceAll('local quantized EfficientNetV2-B3 model', 'on-device DermaPulse Edge-AI model')
         .replaceAll('EfficientNetV2-B3', 'DermaPulse')
@@ -583,7 +573,7 @@ class ClinicalReportScreen extends StatelessWidget {
               const SizedBox(height: 6),
               ...report.clinicalObservations.map(
                 (rawObs) {
-                  // Sanitize observation strings to ensure pure DermaPulse branding
+
                   final String obs = (rawObs as String)
                       .replaceAll('Quantized EfficientNetV2-B3 (DermNet Benchmark Dataset)',
                           'DermaPulse Neural Engine (On-Device Edge AI)')
@@ -627,7 +617,6 @@ class ClinicalReportScreen extends StatelessWidget {
     );
   }
 
-  /// Branded observation row for clinical observation items
   Widget _buildObservationRow({
     required String title,
     required String value,

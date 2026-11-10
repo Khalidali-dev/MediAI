@@ -1,8 +1,6 @@
 import 'skin_analysis_entity.dart';
 import 'triage_summary_entity.dart';
 
-/// Clinical stabilization snapshot of patient physiological biometrics.
-/// Persisted and frozen when sensor contact is released.
 class VitalsSnapshot {
   final int heartRate;
   final int spo2;
@@ -106,7 +104,6 @@ class VitalsSnapshot {
       'VitalsSnapshot($heartRate BPM, $spo2% SpO2, $temperature°C at $formattedCaptureTime)';
 }
 
-/// Vision AI Dermatological Scan Result attached to a Clinical Session.
 class SkinScanResult {
   final String imagePath;
   final String conditionName;
@@ -196,7 +193,6 @@ class SkinScanResult {
       scannedAt.hashCode;
 }
 
-/// Lifecycle status for cross-feature clinical assessment session
 enum SessionStatus {
   idle,
   capturing,
@@ -204,7 +200,6 @@ enum SessionStatus {
   completed,
 }
 
-/// Combined clinical-grade diagnostic report merging hemodynamic baseline and visual dermatology AI
 class UnifiedClinicalReport {
   final String reportId;
   final VitalsSnapshot? vitals;

@@ -19,7 +19,7 @@ class ClinicalSessionBloc extends Bloc<ClinicalSessionEvent, ClinicalSessionStat
     AttachVitalsSnapshot event,
     Emitter<ClinicalSessionState> emit,
   ) {
-    // Record to global IotVitalsService with sanitized clinical labels
+
     final reading = IotVitalsReading(
       heartRate: event.vitals.heartRate,
       spo2: event.vitals.spo2,
@@ -79,7 +79,6 @@ class ClinicalSessionBloc extends Bloc<ClinicalSessionEvent, ClinicalSessionStat
     final observations = <String>[];
     final recommendations = <String>[];
 
-    // 1. Evaluate Visual AI Lesion Findings
     String condition = 'Clinical Assessment';
     String riskLevel = 'Moderate';
 
@@ -93,7 +92,6 @@ class ClinicalSessionBloc extends Bloc<ClinicalSessionEvent, ClinicalSessionStat
       observations.add('Model Architecture: DermaPulse Neural Engine (On-Device Edge AI)');
     }
 
-    // 2. Cross-reference Hemodynamic Vitals Baseline
     final bool hasValidVitals = vitals != null && vitals.heartRate > 40 && vitals.spo2 > 70;
     if (hasValidVitals) {
       observations.add(
@@ -103,7 +101,6 @@ class ClinicalSessionBloc extends Bloc<ClinicalSessionEvent, ClinicalSessionStat
         'Vitals Captured At: ${vitals.formattedCaptureTime}',
       );
 
-      // Clinical Guardrail Cross-Referencing
       final vitalsReading = IotVitalsReading(
         heartRate: vitals.heartRate,
         spo2: vitals.spo2,

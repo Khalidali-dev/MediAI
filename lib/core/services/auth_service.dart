@@ -7,7 +7,7 @@ class LocalAuthUser {
   final String name;
   final String email;
   final String? phone;
-  final String role; // e.g., 'Patient', 'Clinician'
+  final String role;
   final DateTime createdAt;
 
   const LocalAuthUser({
@@ -52,7 +52,6 @@ class AuthService {
 
   static bool get isAuthenticated => currentUser.value != null;
 
-  /// Initializes local authentication state on app boot.
   static Future<void> init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -66,7 +65,6 @@ class AuthService {
     }
   }
 
-  /// Register a new user locally with name, email and password.
   static Future<({bool success, String? message, LocalAuthUser? user})>
       register({
     required String name,
@@ -137,7 +135,6 @@ class AuthService {
     }
   }
 
-  /// Sign in an existing local user.
   static Future<({bool success, String? message, LocalAuthUser? user})>
       login({
     required String email,
@@ -166,7 +163,6 @@ class AuthService {
       final usersMap = _getStoredMap(prefs, _usersKey);
       final passwordsMap = _getStoredMap(prefs, _passwordsKey);
 
-      // Seed a default demo account if repository is fresh
       if (usersMap.isEmpty) {
         final demoUser = LocalAuthUser(
           id: 'demo_user_01',
@@ -215,7 +211,6 @@ class AuthService {
     }
   }
 
-  /// Sign out current local session.
   static Future<void> logout() async {
     try {
       final prefs = await SharedPreferences.getInstance();

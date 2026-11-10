@@ -197,9 +197,6 @@ class UsbSerialBloc extends Bloc<UsbSerialEvent, UsbSerialState> {
       updatedHistory.removeAt(0);
     }
 
-    // 1. Auto-Lock on Stability:
-    // Buffer recent physiological readings. When stable for >= 3 consecutive seconds:
-    // (bpm >= 50 && bpm <= 160, spo2 >= 90, temp >= 30.0), register and lock a VitalsSnapshot.
     final bool isPhysiological = telemetry.finger &&
         telemetry.bpm >= 50 &&
         telemetry.bpm <= 160 &&
@@ -218,12 +215,10 @@ class UsbSerialBloc extends Bloc<UsbSerialEvent, UsbSerialState> {
         timestamp: now,
       ));
 
-      // Keep rolling window up to 6 seconds
       _stabilityBuffer.removeWhere(
         (s) => now.difference(s.timestamp).inMilliseconds > 6000,
       );
 
-      // Verify stability duration >= 3 consecutive seconds (3000ms and >= 5 packets)
       if (_stabilityBuffer.isNotEmpty) {
         final durationMs = now.difference(_stabilityBuffer.first.timestamp).inMilliseconds;
         if (durationMs >= 3000 && _stabilityBuffer.length >= 5) {
@@ -238,9 +233,7 @@ class UsbSerialBloc extends Bloc<UsbSerialEvent, UsbSerialState> {
         }
       }
     } else {
-      // 2. Persistence on Finger Removal:
-      // When finger == false or readings are invalid, clear the stabilization buffer for future attempts,
-      // but do NOT wipe the captured snapshot!
+
       _stabilityBuffer.clear();
     }
 
@@ -291,5 +284,4 @@ class UsbSerialBloc extends Bloc<UsbSerialEvent, UsbSerialState> {
   }
 }
 
-/// Backwards compatibility alias for architectural requirements
 typedef TelemetryBloc = UsbSerialBloc;

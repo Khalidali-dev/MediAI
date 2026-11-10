@@ -23,7 +23,7 @@ class IotVitalsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Provide Clean Architecture dependencies for UsbSerialBloc
+
     return RepositoryProvider<IotSerialRepositoryImpl>(
       create: (_) => IotSerialRepositoryImpl(),
       child: Builder(
@@ -107,10 +107,8 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
       return;
     }
 
-    // 1. Attach to shared ClinicalSessionBloc
     context.read<ClinicalSessionBloc>().add(AttachVitalsSnapshot(snapshot));
 
-    // 2. Synchronize to global IotVitalsService
     final vitals = IotVitalsReading(
       heartRate: snapshot.heartRate,
       spo2: snapshot.spo2,
@@ -122,7 +120,6 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
     );
     IotVitalsService.instance.recordExternalVitals(vitals);
 
-    // 3. User Feedback
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -215,7 +212,7 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // Real-time Connection Status Badge Pill
+
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
@@ -295,15 +292,13 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // 1. Dual-Channel Mode Switcher Bar (Wired USB OTG vs Wireless BLE)
+
                         _buildTransportModeSelector(context, state),
                         const SizedBox(height: 12),
 
-                        // 2. Hardware Connection Bar
                         _buildHardwareBar(context, state, isUrdu),
                         const SizedBox(height: 12),
 
-                        // 3. Biometric Optical Contact Warning Banner
                         FingerDetectionBanner(
                           hasFinger: hasFinger,
                           status: telemetry.status,
@@ -312,7 +307,6 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
                         ),
                         const SizedBox(height: 14),
 
-                        // Vitals Snapshot & Freeze Status Pill Banner (when finger released with valid locked snapshot)
                         if (!hasFinger && hasLocked) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -370,7 +364,6 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
                           const SizedBox(height: 14),
                         ],
 
-                        // 4. Real-time Biometric Telemetry Waveform Monitor
                         LivePpgWaveformWidget(
                           telemetryHistory: state.telemetryHistory,
                           bpm: hasFinger ? telemetry.bpm : (hasLocked ? locked!.heartRate : 0),
@@ -380,7 +373,6 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
                         ),
                         const SizedBox(height: 14),
 
-                        // 5. Primary Biometric Vitals Metric Cards (Heart Rate, SpO2, Peripheral Body Temp)
                         Row(
                           children: [
                             Expanded(
@@ -490,7 +482,6 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
                         ),
                         const SizedBox(height: 12),
 
-                        // Peripheral Body Temperature Card (Full Width)
                         VitalsMetricCard(
                           title: isUrdu ? 'جسم کا درجہ حرارت (پیریفرل)' : 'Peripheral Body Temperature',
                           value: isConnected && hasFinger && telemetry.temp > 0.0
@@ -575,11 +566,9 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
                         ),
                         const SizedBox(height: 14),
 
-                        // 6. Clinical Advisory Summary Card
                         _buildClinicalAdvisoryCard(state, telemetry, isUrdu),
                         const SizedBox(height: 14),
 
-                        // 7. Action Button: Attach Vitals to Clinical Record & AI Triage
                         SizedBox(
                           height: 48,
                           child: ElevatedButton.icon(
@@ -637,7 +626,7 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
       ),
       child: Row(
         children: [
-          // Wired USB OTG Pill
+
           Expanded(
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
@@ -687,7 +676,7 @@ class _IotVitalsViewState extends State<_IotVitalsView> {
               ),
             ),
           ),
-          // Wireless BLE Pill
+
           Expanded(
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
