@@ -36,10 +36,10 @@ class VitalsMetricCard extends StatelessWidget {
     final borderColor = isAlert
         ? Colors.red.shade400
         : isNoSignal
-            ? (isDarkMode ? const Color(0xFF1E3532) : Colors.grey.shade300)
-            : (isDarkMode ? themeColor.withValues(alpha: 0.35) : bgTint.withValues(alpha: 0.8));
+            ? (isDarkMode ? const Color(0xFF1E3532) : Colors.grey.shade200)
+            : (isDarkMode ? themeColor.withValues(alpha: 0.35) : themeColor.withValues(alpha: 0.25));
 
-    final iconBg = isDarkMode ? bgTint.withValues(alpha: 0.15) : bgTint;
+    final iconBg = bgTint.withValues(alpha: isDarkMode ? 0.15 : 0.12);
     final titleColor = isDarkMode ? const Color(0xFFB2DFDB) : Colors.grey.shade800;
     final valueColor = isNoSignal
         ? (isDarkMode ? const Color(0xFF546E7A) : Colors.grey.shade400)
@@ -53,13 +53,13 @@ class VitalsMetricCard extends StatelessWidget {
         ? (isDarkMode ? const Color(0xFF162325) : Colors.grey.shade100)
         : isAlert
             ? (isDarkMode ? Colors.red.withValues(alpha: 0.2) : Colors.red.shade50)
-            : (isDarkMode ? bgTint.withValues(alpha: 0.18) : bgTint.withValues(alpha: 0.5));
+            : (isDarkMode ? bgTint.withValues(alpha: 0.18) : themeColor.withValues(alpha: 0.1));
 
     final statusTextColor = isNoSignal
         ? (isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600)
         : isAlert
             ? (isDarkMode ? const Color(0xFFFF8A80) : Colors.red.shade700)
-            : (isDarkMode ? themeColor : themeColor);
+            : themeColor;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -82,7 +82,7 @@ class VitalsMetricCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-
+          // Header: Icon + Title + Trailing Badge
           Row(
             children: [
               Container(
@@ -110,6 +110,7 @@ class VitalsMetricCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
+          // Main Value & Unit
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
@@ -136,6 +137,7 @@ class VitalsMetricCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
 
+          // Status & Normal Range
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

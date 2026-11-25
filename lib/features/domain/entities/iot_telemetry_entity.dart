@@ -1,3 +1,4 @@
+/// Domain entity representing real-time biometric telemetry
 class IotTelemetryEntity {
   final bool finger;
   final int bpm;
@@ -17,14 +18,17 @@ class IotTelemetryEntity {
     required this.status,
     required this.timestamp,
     this.hardwareNode = 'Clinical Biometric Module',
-    this.devicePort = 'USB-CDC',
+    this.devicePort = 'BLE-GATT',
     this.packetSequence = 0,
   });
 
   bool get isFingerDetected => finger;
 
+  /// Temperature in Fahrenheit
   double get tempFahrenheit => (temp * 9.0 / 5.0) + 32.0;
 
+
+  /// Clinical health flags
   bool get isHypoxic => finger && spo2 > 0 && spo2 < 92;
   bool get isTachycardic => finger && bpm > 100;
   bool get isBradycardic => finger && bpm > 0 && bpm < 60;
@@ -38,6 +42,7 @@ class IotTelemetryEntity {
       isFebrile ||
       isPeripheralHypothermia;
 
+  /// Signal quality confidence estimation (0 - 100%)
   int get signalQualityPercent {
     if (!finger) return 0;
     if (status.toUpperCase().contains('CALIBRAT')) return 40;
@@ -48,6 +53,7 @@ class IotTelemetryEntity {
     return 20;
   }
 
+  /// Status badge color recommendation
   String get clinicalAssessment {
     if (!finger) return 'No Finger Contact';
     if (isCritical) {

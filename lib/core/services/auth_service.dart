@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,7 +8,7 @@ class LocalAuthUser {
   final String name;
   final String email;
   final String? phone;
-  final String role;
+  final String role; // e.g., 'Patient', 'Clinician'
   final DateTime createdAt;
 
   const LocalAuthUser({
@@ -43,19 +44,21 @@ class LocalAuthUser {
 class AuthService {
   AuthService._();
 
-  static const String _usersKey = 'mediai_local_users';
-  static const String _currentUserKey = 'mediai_active_user';
-  static const String _passwordsKey = 'mediai_user_passwords';
+  static const String _usersKey = 'mediscanai_local_users';
+  static const String _currentUserKey = 'mediscanai_active_user';
+  static const String _passwordsKey = 'mediscanai_user_passwords';
 
   static final ValueNotifier<LocalAuthUser?> currentUser =
       ValueNotifier<LocalAuthUser?>(null);
 
   static bool get isAuthenticated => currentUser.value != null;
 
+  /// Initializes local authentication state on app boot and ensures Firebase Auth session.
   static Future<void> init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final userJson = prefs.getString(_currentUserKey);
+      final userJson = prefs.getString(_currentUserKey) ??
+          prefs.getString('mediai_active_user');
       if (userJson != null && userJson.isNotEmpty) {
         final decoded = jsonDecode(userJson) as Map<String, dynamic>;
         currentUser.value = LocalAuthUser.fromJson(decoded);
@@ -65,6 +68,36 @@ class AuthService {
     }
   }
 
+  /// Automatically ensures that the client is authenticated with Firebase Auth
+  /// (anonymously if no user is signed in) so that Cloud Firestore security rules
+  /// requiring `request.auth != null` never block writes with permission-denied.
+  static Future<void> ensureFirebaseAuth() async {
+    try {
+      final auth = FirebaseAuth.instance;
+      if (auth.currentUser == null) {
+        final cred = await auth.signInAnonymously();
+        debugPrint(
+          '[AuthService] Firebase Auth anonymous sign-in success: ${cred.user?.uid}',
+        );
+      } else {
+        debugPrint(
+          '[AuthService] Firebase Auth user already active: ${auth.currentUser?.uid}',
+        );
+      }
+    } catch (e) {
+      if (e is FirebaseAuthException && e.code == 'admin-restricted-operation') {
+        debugPrint(
+          '[AuthService] Note: Anonymous sign-in is disabled in Firebase Console. (Cloud Firestore rules use direct schema validation).',
+        );
+      } else {
+        debugPrint(
+          '[AuthService] Firebase Auth notice (non-fatal): $e',
+        );
+      }
+    }
+  }
+
+  /// Register a new user locally with name, email and password.
   static Future<({bool success, String? message, LocalAuthUser? user})>
       register({
     required String name,
@@ -135,6 +168,7 @@ class AuthService {
     }
   }
 
+  /// Sign in an existing local user.
   static Future<({bool success, String? message, LocalAuthUser? user})>
       login({
     required String email,
@@ -163,16 +197,17 @@ class AuthService {
       final usersMap = _getStoredMap(prefs, _usersKey);
       final passwordsMap = _getStoredMap(prefs, _passwordsKey);
 
+      // Seed a default demo account if repository is fresh
       if (usersMap.isEmpty) {
         final demoUser = LocalAuthUser(
           id: 'demo_user_01',
           name: 'Dr. / Patient Demo',
-          email: 'user@mediai.org',
+          email: 'user@mediscanai.org',
           role: 'Patient',
           createdAt: DateTime.now(),
         );
-        usersMap['user@mediai.org'] = jsonEncode(demoUser.toJson());
-        passwordsMap['user@mediai.org'] = '123456';
+        usersMap['user@mediscanai.org'] = jsonEncode(demoUser.toJson());
+        passwordsMap['user@mediscanai.org'] = '123456';
         await prefs.setString(_usersKey, jsonEncode(usersMap));
         await prefs.setString(_passwordsKey, jsonEncode(passwordsMap));
       }
@@ -211,6 +246,7 @@ class AuthService {
     }
   }
 
+  /// Sign out current local session.
   static Future<void> logout() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -223,7 +259,11 @@ class AuthService {
 
   static Map<String, String> _getStoredMap(
       SharedPreferences prefs, String key) {
-    final raw = prefs.getString(key);
+    String? raw = prefs.getString(key);
+    if ((raw == null || raw.isEmpty) && key.startsWith('mediscanai_')) {
+      final legacyKey = key.replaceFirst('mediscanai_', 'mediai_');
+      raw = prefs.getString(legacyKey);
+    }
     if (raw == null || raw.isEmpty) return <String, String>{};
     try {
       final Map<String, dynamic> decoded = jsonDecode(raw);

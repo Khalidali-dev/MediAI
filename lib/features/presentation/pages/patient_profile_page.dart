@@ -455,8 +455,8 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
                                         const SizedBox(height: 4),
                                         Text(
                                           isUrdu
-                                              ? 'میڈی اے آئی ابتدائی مدد کے لیے ایک خودکار نظام ہے اور یہ مستند معالج کی تشخیص کا متبادل نہیں ہے۔ ہمیشہ حتمی فیصلے کے لیے ڈاکٹر سے مشورہ لیں۔'
-                                              : 'MediAI is an assistive edge-AI algorithmic triage system and does not replace in-person diagnosis by a licensed physician or dermatologist. Always consult a medical professional for clinical guidance.',
+                                              ? 'میڈی سکین اے آئی ابتدائی مدد کے لیے ایک خودکار نظام ہے اور یہ مستند معالج کی تشخیص کا متبادل نہیں ہے۔ ہمیشہ حتمی فیصلے کے لیے ڈاکٹر سے مشورہ لیں۔'
+                                              : 'MediScanAI is an assistive edge-AI algorithmic triage system and does not replace in-person diagnosis by a licensed physician or dermatologist. Always consult a medical professional for clinical guidance.',
                                           style: const TextStyle(
                                             fontSize: 11.5,
                                             color: Color(0xFF5D4037),

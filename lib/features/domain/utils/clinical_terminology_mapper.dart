@@ -13,6 +13,11 @@ class LocalizedTerm {
       (lang == 'ur' || (lang == null && LocaleService.isUrdu)) ? ur : en;
 }
 
+/// Three-tiered clinical and vernacular taxonomy representation.
+/// 
+/// 1. Benchmark Scientific Terminology (e.g., Tinea Corporis / Superficial Dermatophytosis)
+/// 2. Plain Vernacular English (e.g., Ringworm & Fungal Skin Infection)
+/// 3. Pakistani Regional Context in Urdu script (e.g., داد، فنگل انفیکشن اور خارش والے دائرے)
 class ThreeTieredClinicalLabel {
   final String benchmarkScientificName;
   final String plainVernacularEn;

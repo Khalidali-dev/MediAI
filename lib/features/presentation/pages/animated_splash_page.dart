@@ -117,7 +117,7 @@ class _AnimatedSplashPageState extends State<AnimatedSplashPage>
                   return Stack(
                     alignment: Alignment.center,
                     children: [
-
+                      // Ambient background glowing circles
                       Positioned(
                         top: 80,
                         right: -30,
@@ -143,6 +143,7 @@ class _AnimatedSplashPageState extends State<AnimatedSplashPage>
                         ),
                       ),
 
+                      // Central Animated Brand Icon & Title
                       Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -192,7 +193,7 @@ class _AnimatedSplashPageState extends State<AnimatedSplashPage>
                             child: Column(
                               children: [
                                 Text(
-                                  isUrdu ? 'میڈی اے آئی' : 'MediAI',
+                                  isUrdu ? 'میڈی سکین اے آئی' : 'MediScanAI',
                                   style: const TextStyle(
                                     fontSize: 34,
                                     fontWeight: FontWeight.bold,
@@ -228,6 +229,7 @@ class _AnimatedSplashPageState extends State<AnimatedSplashPage>
                         ],
                       ),
 
+                      // Bottom Loader and Privacy Badge
                       Positioned(
                         bottom: 36,
                         child: Opacity(

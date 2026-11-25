@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -14,27 +15,56 @@ import 'core/services/iot_vitals_service.dart';
 import 'core/services/locale_service.dart';
 import 'core/services/patient_profile_service.dart';
 import 'features/features.dart';
+import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await LocaleService.init();
-  await PatientProfileService.init();
-  await AuthService.init();
-  await IotVitalsService.instance.init();
+
+  await Future.wait([
+    LocaleService.init(),
+    PatientProfileService.init(),
+    AuthService.init(),
+    IotVitalsService.instance.init(),
+  ]);
 
   try {
-    await Firebase.initializeApp();
-
-    await FirebaseAppCheck.instance.activate(
-      providerAndroid: AndroidDebugProvider(
-        debugToken: "4F3F1C87-B4EB-4A2E-8646-D2A3C0F99D20",
-      ),
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
     );
+
+    // Native Firestore Offline Persistence: Zero-cost offline-first sync
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
+      cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+    );
+
+    // Initialize AppCheck & Auth asynchronously so UI thread launch is 0-latency (avoids ANR)
+    unawaited(_initFirebaseServicesInBackground());
   } catch (e) {
-    log('[MediAI] Firebase / App Check configuration notice: $e');
+    log('[MediScanAI] Firebase / Firestore configuration notice: $e');
   }
 
   runApp(const MediScanApp());
+}
+
+Future<void> _initFirebaseServicesInBackground() async {
+  try {
+    await FirebaseAppCheck.instance
+        .activate(
+          providerAndroid: AndroidDebugProvider(
+            debugToken: "4F3F1C87-B4EB-4A2E-8646-D2A3C0F99D20",
+          ),
+        )
+        .timeout(const Duration(seconds: 4));
+  } catch (e) {
+    debugPrint('[MediScanAI] AppCheck background notice: $e');
+  }
+
+  try {
+    await AuthService.ensureFirebaseAuth().timeout(const Duration(seconds: 4));
+  } catch (e) {
+    debugPrint('[MediScanAI] FirebaseAuth background notice: $e');
+  }
 }
 
 class MediScanApp extends StatelessWidget {
@@ -47,8 +77,9 @@ class MediScanApp extends StatelessWidget {
       child: MultiBlocProvider(
         providers: [
           BlocProvider<TriageBloc>(
-            create: (context) =>
-                TriageBloc(repository: context.read<SkinTriageRepositoryImpl>()),
+            create: (context) => TriageBloc(
+              repository: context.read<SkinTriageRepositoryImpl>(),
+            ),
           ),
           BlocProvider<ClinicalSessionBloc>(
             create: (_) => ClinicalSessionBloc(),

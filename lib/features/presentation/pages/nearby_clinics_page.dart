@@ -42,7 +42,9 @@ class _NearbyClinicsPageState extends State<NearbyClinicsPage> {
     _currentPos = widget.position;
 
     if (widget.clinics != null && widget.clinics!.isNotEmpty) {
-      _allClinics = List<ClinicRecommendation>.from(widget.clinics!);
+      _allClinics = widget.clinics!
+          .where((c) => (c.distanceKm ?? 999.0) <= 35.0)
+          .toList();
     }
     _loadNearbyClinics(radiusMeters: 25000);
   }
@@ -82,18 +84,40 @@ class _NearbyClinicsPageState extends State<NearbyClinicsPage> {
           });
         }
       } else {
-
-        final results = ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
-        if (mounted) {
-          setState(() {
-            _allClinics = results;
-            _isLoading = false;
-          });
+        final cityCoords = await ClinicLocatorService.resolveCityCoordinates(
+          _activeArea,
+        );
+        if (cityCoords != null) {
+          final results = await ClinicLocatorService.getNearbyClinics(
+            cityCoords.lat,
+            cityCoords.lng,
+            radiusMeters: radiusMeters,
+          );
+          if (mounted) {
+            setState(() {
+              _allClinics = results;
+              _isLoading = false;
+            });
+          }
+        } else {
+          if (mounted) {
+            setState(() {
+              _allClinics = [];
+              _isLoading = false;
+            });
+          }
         }
       }
     } catch (_) {
       if (mounted) {
-        final results = ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
+        final pos = _currentPos;
+        final results = pos != null
+            ? ClinicLocatorService.getOfflineCachedClinics(
+                pos.latitude,
+                pos.longitude,
+                radiusMeters: radiusMeters,
+              )
+            : <ClinicRecommendation>[];
         setState(() {
           _allClinics = results;
           _isLoading = false;
@@ -109,8 +133,10 @@ class _NearbyClinicsPageState extends State<NearbyClinicsPage> {
   }
 
   List<ClinicRecommendation> _getFilteredClinics() {
+    final maxKm = (_searchRadiusMeters / 1000.0).clamp(25.0, 50.0);
     return _allClinics.where((clinic) {
-      final matchesQuery = _searchQuery.isEmpty ||
+      final matchesQuery =
+          _searchQuery.isEmpty ||
           clinic.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           clinic.address.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           clinic.specialty.toLowerCase().contains(_searchQuery.toLowerCase()) ||
@@ -129,7 +155,7 @@ class _NearbyClinicsPageState extends State<NearbyClinicsPage> {
         return dist <= 50.0;
       }
 
-      return true;
+      return dist <= maxKm;
     }).toList();
   }
 
@@ -286,140 +312,141 @@ class _NearbyClinicsPageState extends State<NearbyClinicsPage> {
                           ),
                         )
                       : _allClinics.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(28),
-                                child: Card(
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                    side: BorderSide(
-                                      color: Colors.amber.shade300,
-                                      width: 1.2,
-                                    ),
-                                  ),
-                                  color: Colors.amber.shade50,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(22),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.radar_rounded,
-                                          size: 48,
-                                          color: Colors.amber.shade900,
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Text(
-                                          isUrdu
-                                              ? '25 کلومیٹر کے اندر کوئی طبی مرکز نہیں ملا'
-                                              : 'No clinics found within 25 km',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 15.5,
-                                            color: Colors.amber.shade900,
-                                          ),
-                                          textAlign: TextAlign.center,
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          isUrdu
-                                              ? 'تلاش کا دائرہ بڑھا کر 50 کلومیٹر تک قریبی ہسپتال تلاش کریں۔'
-                                              : 'No healthcare centers found within 25 km. Expanding search radius...',
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            color: Colors.grey.shade800,
-                                            height: 1.35,
-                                          ),
-                                          textAlign: TextAlign.center,
-                                        ),
-                                        const SizedBox(height: 16),
-                                        ElevatedButton.icon(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor:
-                                                const Color(0xFF004D40),
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 18,
-                                              vertical: 12,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                          ),
-                                          icon: const Icon(
-                                            Icons.travel_explore_rounded,
-                                            size: 18,
-                                          ),
-                                          label: Text(
-                                            isUrdu
-                                                ? '50 کلومیٹر تک تلاش کریں'
-                                                : 'Search Up to 50 km',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                          onPressed: () => _loadNearbyClinics(
-                                            radiusMeters: 50000,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(28),
+                            child: Card(
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: BorderSide(
+                                  color: Colors.amber.shade300,
+                                  width: 1.2,
                                 ),
                               ),
-                            )
-                          : filteredClinics.isEmpty
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(32),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        const Icon(
-                                          Icons.location_off_outlined,
-                                          size: 48,
-                                          color: Colors.grey,
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Text(
-                                          isUrdu
-                                              ? 'کوئی کلینک نہیں ملا'
-                                              : 'No Clinics Found',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
-                                            color: Color(0xFF004D40),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          isUrdu
-                                              ? 'فلٹر تبدیل کریں یا مختلف الفاظ سے تلاش کریں'
-                                              : 'Try adjusting distance filters or search query',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.black54,
-                                          ),
-                                        ),
-                                      ],
+                              color: Colors.amber.shade50,
+                              child: Padding(
+                                padding: const EdgeInsets.all(22),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.radar_rounded,
+                                      size: 48,
+                                      color: Colors.amber.shade900,
                                     ),
-                                  ),
-                                )
-                              : ListView.separated(
-                                  padding: const EdgeInsets.all(16),
-                                  physics: const BouncingScrollPhysics(),
-                                  itemCount: filteredClinics.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(height: 12),
-                                  itemBuilder: (context, index) {
-                                    final clinic = filteredClinics[index];
-                                    return _buildClinicListItem(clinic, isUrdu);
-                                  },
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      isUrdu
+                                          ? '25 کلومیٹر کے اندر کوئی طبی مرکز نہیں ملا'
+                                          : 'No clinics found within 25 km',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15.5,
+                                        color: Colors.amber.shade900,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      isUrdu
+                                          ? 'تلاش کا دائرہ بڑھا کر 50 کلومیٹر تک قریبی ہسپتال تلاش کریں۔'
+                                          : 'No healthcare centers found within 25 km. Expanding search radius...',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: Colors.grey.shade800,
+                                        height: 1.35,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 16),
+                                    ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xFF004D40,
+                                        ),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 18,
+                                          vertical: 12,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.travel_explore_rounded,
+                                        size: 18,
+                                      ),
+                                      label: Text(
+                                        isUrdu
+                                            ? '50 کلومیٹر تک تلاش کریں'
+                                            : 'Search Up to 50 km',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      onPressed: () => _loadNearbyClinics(
+                                        radiusMeters: 50000,
+                                      ),
+                                    ),
+                                  ],
                                 ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : filteredClinics.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.location_off_outlined,
+                                  size: 48,
+                                  color: Colors.grey,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  isUrdu
+                                      ? 'کوئی کلینک نہیں ملا'
+                                      : 'No Clinics Found',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    color: Color(0xFF004D40),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  isUrdu
+                                      ? 'فلٹر تبدیل کریں یا مختلف الفاظ سے تلاش کریں'
+                                      : 'Try adjusting distance filters or search query',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.black54,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: filteredClinics.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final clinic = filteredClinics[index];
+                            return _buildClinicListItem(clinic, isUrdu);
+                          },
+                        ),
                 ),
               ],
             ),

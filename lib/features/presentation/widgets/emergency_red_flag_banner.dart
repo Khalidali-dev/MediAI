@@ -78,7 +78,10 @@ class _EmergencyRedFlagBannerState extends State<EmergencyRedFlagBanner>
   @override
   Widget build(BuildContext context) {
     final isUrdu = widget.isUrdu;
-    final tertiaryClinics = widget.clinics.take(3).toList();
+    final tertiaryClinics = widget.clinics
+        .where((c) => (c.distanceKm ?? 999.0) <= 35.0)
+        .take(3)
+        .toList();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),

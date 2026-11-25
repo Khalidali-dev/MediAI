@@ -106,6 +106,9 @@ class TfliteService {
     }
   }
 
+  /// Evaluates deterministic physiological bounding rules for human skin:
+  /// 1. In YCrCb color space: (Cr >= 133 && Cr <= 173) && (Cb >= 77 && Cb <= 127)
+  /// 2. Alternatively in RGB space: (R > 95) && (G > 40) && (B > 20) && (max(R,G,B) - min(R,G,B) > 15) && (abs(R - G) > 15) && (R > G) && (R > B)
   static bool isDeterministicSkinPixel(int r, int g, int b) =>
       ImageQualityGate.isDeterministicSkinPixel(r, g, b);
 
@@ -136,6 +139,12 @@ class TfliteService {
     final double skinRatio = math.max(rawSkinRatio, qualityGate.skinRatio);
     final bool passesSkin = qualityGate.passesSkinDetection;
 
+    // Stage 1 Physical & Skin Domain Gate:
+    // a) Image blur detection: Laplacian variance >= 65
+    // b) Luminance/lighting verification: reject extreme low light < 25 and pure white saturation > 245
+    // c) Overwhelming green foliage rejection: >50% green pixels rejected
+    // d) Pure monochrome/grayscale synthetic check: (|R - G| + |G - B|) < 8 across >70% pixels rejected
+    // ALL other images forward directly to TFLite model.
     final bool passesStage1 = !qualityGate.isBlurry &&
         !qualityGate.isUnderexposed &&
         !qualityGate.isOverexposed &&
@@ -246,6 +255,14 @@ class TfliteService {
       prep = await preprocessImageInIsolate(imagePath);
     }
 
+    // Stage 1: Pre-Inference Physical & Skin Domain Gate (Runs First)
+    // Inspect the input frame before running dermatological classification:
+    //   a) Execute image blur detection (Laplacian variance < 90 flags blurred input).
+    //   b) Run luminance/lighting verification (reject low light < 25 and glare > 245).
+    //   c) Reject overwhelming green foliage (>50% green pixels).
+    // IF Stage 1 fails:
+    //   * Immediately terminate the pipeline.
+    //   * Return "Invalid or Inconclusive Scan / ناقابل قبول یا غیر واضح اسکین".
     if (!prep.passesStage1 || prep.buffer == null) {
       debugPrint(
         'TfliteService Stage 1 Gate Failed: blur=${prep.qualityGate?.isBlurry}, under=${prep.qualityGate?.isUnderexposed}, over=${prep.qualityGate?.isOverexposed}, foliage=${prep.qualityGate?.isOverwhelmingFoliage}. Terminating pipeline immediately.',
@@ -279,9 +296,11 @@ class TfliteService {
     stopwatch.stop();
     _lastInferenceLatencyMs = stopwatch.elapsedMilliseconds;
     debugPrint(
-      'MediAI Edge-AI [DermaPulse INT8]: Local inference latency = ${_lastInferenceLatencyMs}ms (target <90ms latency benchmark)',
+      'MediScanAI Edge-AI [INT8]: Local inference latency = ${_lastInferenceLatencyMs}ms (target <90ms latency benchmark)',
     );
 
+    // The exported model outputs 24 classes with an embedded Softmax activation.
+    // Extract the raw output array directly. DO NOT apply a second softmax calculation.
     final List<double> rawScores = List<double>.from(output[0]);
 
     return SkinAnalysisModel.fromInference(

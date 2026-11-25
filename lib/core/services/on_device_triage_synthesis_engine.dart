@@ -3,6 +3,13 @@ import '../models/iot_vitals_model.dart';
 import 'clinical_guardrails_service.dart';
 import 'drap_pharmacology_service.dart';
 
+/// 100% on-device zero-cloud clinical synthesis engine for MediScanAI.
+///
+/// Designed specifically for low-resource and rural clinics across Pakistan
+/// where internet connectivity is intermittent or absent.
+/// Generates deterministic, comprehensive bilingual (English and Urdu)
+/// clinical evaluations, DRAP pharmacology, and multi-modal biosensor
+/// telemetry cross-referencing without cloud reliance.
 class OnDeviceTriageSynthesisEngine {
   final DrapPharmacologyService _drapService;
 
@@ -21,6 +28,9 @@ class OnDeviceTriageSynthesisEngine {
   }) {
     final reportId = 'DP-EDGE-${DateTime.now().millisecondsSinceEpoch}';
 
+    // Explicit Non-Skin & Invalid Scan Interception:
+    // If the input is non-skin or invalid, terminate pipeline immediately.
+    // Do NOT display any dermatological guardrail, clinical taxonomy, or medical pharmacology.
     if (skinAnalysis.isNonSkin ||
         skinAnalysis.tier == TriageTier.universalInconclusive ||
         skinAnalysis.tier == TriageTier.nonSkin ||
@@ -47,10 +57,12 @@ class OnDeviceTriageSynthesisEngine {
     final taxonomy = ClinicalTerminologyMapper.getTaxonomy(skinAnalysis.conditionName);
     final laymanTerm = ClinicalTerminologyMapper.mapToLayman(skinAnalysis.conditionName);
 
+    // 1. Check Severe Pathology Protocol
     final bool isSevere = skinAnalysis.isSeverePathology ||
         DrapPharmacologyService.isSevereHighRiskClass(skinAnalysis.conditionName);
     const criticalReferralWarning = DrapPharmacologyService.criticalReferralBanner;
 
+    // 2. DRAP Pharmacology Module Integration
     String? drapGuidanceEn = drugSafetyDetails;
     String? drapGuidanceUr;
 
@@ -59,10 +71,13 @@ class OnDeviceTriageSynthesisEngine {
       drapGuidanceUr = _drapService.generateUrduDrugGuidance(medication.trim());
     }
 
+    // High-risk classes (Melanoma, Malignant Lesions, Bullous Disease, Systemic Disease, Vasculitis)
+    // must NEVER show OTC medication suggestions.
     final drapTopicals = _drapService.getRecommendedTopicalsForCondition(
       skinAnalysis.conditionName,
     );
 
+    // 3. Safe Clinical Guardrails: Cross-reference visual lesion severity with acute biosensor vitals
     final guardrailEval = ClinicalGuardrailsService.evaluate(
       conditionName: skinAnalysis.conditionName,
       isHighRiskLesion: skinAnalysis.isHighRisk || isSevere,
@@ -70,6 +85,7 @@ class OnDeviceTriageSynthesisEngine {
       vitals: vitals,
     );
 
+    // Determine effective risk level
     final String effectiveRisk;
     if (guardrailEval.isSystemicDistressFlagged) {
       effectiveRisk = 'Emergency';
@@ -83,6 +99,7 @@ class OnDeviceTriageSynthesisEngine {
       effectiveRisk = 'Low';
     }
 
+    // 4. Build Differential Assessment Breakdown (when top confidence < 45%)
     final bool isDifferential = skinAnalysis.confidence < 0.45 && skinAnalysis.confidence >= 0.22;
     final bool isIndeterminate = skinAnalysis.confidence < 0.22 || skinAnalysis.isIndeterminate;
 
@@ -105,6 +122,7 @@ class OnDeviceTriageSynthesisEngine {
       diffUr = '';
     }
 
+    // 5. Build Bilingual Synthesis
     final String synthesisEn;
     final String synthesisUr;
 
@@ -148,16 +166,17 @@ class OnDeviceTriageSynthesisEngine {
 
       synthesisEn =
           'On-device edge evaluation identified "${taxonomy.plainVernacularEn}" [${taxonomy.benchmarkScientificName}] '
-          'with ${(skinAnalysis.confidence * 100).toStringAsFixed(1)}% confidence via on-device DermaPulse Edge-AI model. '
+          'with ${(skinAnalysis.confidence * 100).toStringAsFixed(1)}% confidence via on-device MediScanAI Edge-AI model. '
           '${laymanTerm.patientExplanationEn.isNotEmpty ? laymanTerm.patientExplanationEn : ""} '
           '${drapTopicals.en}$diffNoteEn';
 
       synthesisUr =
-          'مقامی آن ڈیوائس ڈرما پلس ماڈل نے "${taxonomy.regionalUrduContext}" کی تشخیص ${(skinAnalysis.confidence * 100).toStringAsFixed(1)}% یقین کے ساتھ کی ہے۔ '
+          'مقامی آن ڈیوائس میڈی سکین اے آئی ماڈل نے "${taxonomy.regionalUrduContext}" کی تشخیص ${(skinAnalysis.confidence * 100).toStringAsFixed(1)}% یقین کے ساتھ کی ہے۔ '
           '${laymanTerm.patientExplanationUr.isNotEmpty ? laymanTerm.patientExplanationUr : ""} '
           '${drapTopicals.ur}$diffNoteUr';
     }
 
+    // 6. Clinical Recommendations & Protocol Steps
     final List<String> recsEn = [];
     final List<String> recsUr = [];
 
@@ -195,11 +214,12 @@ class OnDeviceTriageSynthesisEngine {
       recsUr.add('اگر ایک سے دو ہفتوں میں آرام نہ آئے تو قریبی معالج سے رجوع کریں۔');
     }
 
+    // 7. Clinical Observations Summary (English and Pure Urdu)
     final List<String> observations = [
       'Diagnostic Condition: ${taxonomy.benchmarkScientificName}',
       'Vernacular English: ${taxonomy.plainVernacularEn}',
       'Local Edge AI Certainty: ${(skinAnalysis.confidence * 100).toStringAsFixed(1)}%',
-      'Model Architecture: DermaPulse Neural Engine (On-Device Edge AI)',
+      'Model Architecture: MediScanAI Neural Engine (On-Device Edge AI)',
       'Fitzpatrick Demographic Evaluation: South Asian Types III–V Calibrated',
       if (isDifferential) 'Assessment Mode: Top-3 Differential Breakdown (<35% confidence)',
       if (isIndeterminate) 'Indeterminate Gate: Below 15% Safe Diagnostic Confidence Threshold',
@@ -216,7 +236,7 @@ class OnDeviceTriageSynthesisEngine {
     final List<String> observationsUr = [
       'تشخیصی کیفیت: ${taxonomy.regionalUrduContext}',
       'مقامی مصنوعی ذہانت کا یقین: ${(skinAnalysis.confidence * 100).toStringAsFixed(1)}%',
-      'ماڈل ساخت: ڈرما پلس نیورل انجن (آن ڈیوائس ایج اے آئی)',
+      'ماڈل ساخت: میڈی سکین اے آئی نیورل انجن (آن ڈیوائس ایج اے آئی)',
       'جنوبی ایشیائی جلد (ٹائپ ۳ تا ۵) کے مطابق کیلیبریشن',
       if (isDifferential) 'تشخیصی موڈ: ٹاپ ۳ تفریقی امکانات کا جائزہ',
       if (isIndeterminate) 'غیر حتمی نتیجہ: تشخیصی شرح مطلوبہ حد سے کم ہے',
@@ -247,7 +267,7 @@ class OnDeviceTriageSynthesisEngine {
       protocolRecommendationsEn: recsEn,
       protocolRecommendationsUr: recsUr,
       a2uiPayload: {
-        'surfaceId': 'mediai_edge_surface',
+        'surfaceId': 'mediscanai_edge_surface',
         'pipeline': '100% On-Device Zero-Cloud Edge Pipeline',
         'riskLevel': effectiveRisk,
         'taxonomy': taxonomy.toMap(),

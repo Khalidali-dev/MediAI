@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mediscanai/core/services/locale_service.dart';
@@ -8,6 +9,9 @@ import '../bloc/clinical_session/clinical_session_bloc.dart';
 import '../bloc/clinical_session/clinical_session_state.dart';
 import '../widgets/emergency_red_flag_banner.dart';
 
+/// Clinical Report Screen
+/// Strictly ingests data from [ClinicalSessionState.vitals] (the immutable snapshot
+/// captured during session lock). It does NOT bind to the live telemetry stream.
 class ClinicalReportScreen extends StatelessWidget {
   final VoidCallback? onDone;
 
@@ -54,6 +58,8 @@ class ClinicalReportScreen extends StatelessWidget {
           final skin = sessionState.skinResult;
           final report = sessionState.report;
 
+          // Physiological Sanity Guard:
+          // If vitals are missing or zero, DO NOT flag medical bradycardia or hypoxia
           final bool hasValidVitals = vitals != null && vitals.bpm > 40 && vitals.spo2 > 70;
 
           final bool isBradycardia;
@@ -63,14 +69,14 @@ class ClinicalReportScreen extends StatelessWidget {
           final bool isTachycardia;
 
           if (hasValidVitals) {
-
+            // Evaluate actual hemodynamics: e.g. 81 BPM, 99% SpO2, 35.0°C -> Normal Baseline
             isBradycardia = vitals.bpm < 50;
             isHypoxia = vitals.spo2 < 90;
-            isFever = vitals.temperature > 36.5;
-            isHypothermia = vitals.temperature > 25.0 && vitals.temperature < 28.0;
+            isFever = vitals.temperature > 36.5; // Elevated peripheral temperature
+            isHypothermia = vitals.temperature > 25.0 && vitals.temperature < 28.0; // Extreme peripheral cold only
             isTachycardia = vitals.bpm > 115;
           } else {
-
+            // Vitals not recorded or unattached: evaluate ONLY the dermatological image
             isBradycardia = false;
             isHypoxia = false;
             isFever = false;
@@ -117,10 +123,31 @@ class ClinicalReportScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Real-time Doctor Verification Stream
+                  if (report?.reportId != null || skin?.encounterId != null)
+                    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      stream: FirebaseFirestore.instance
+                          .collection('skin_triage_reports')
+                          .doc(report?.reportId ?? skin?.encounterId)
+                          .snapshots(),
+                      builder: (context, firestoreSnap) {
+                        if (!firestoreSnap.hasData ||
+                            !firestoreSnap.data!.exists ||
+                            firestoreSnap.data!.data() == null) {
+                          return const SizedBox.shrink();
+                        }
+                        return _buildDoctorVerificationCard(
+                          firestoreSnap.data!.data()!,
+                          isUrdu,
+                        );
+                      },
+                    ),
 
+                  // 1. Session Status Pill
                   _buildSessionPill(isUrdu, hasValidVitals, vitals?.formattedCaptureTime),
                   const SizedBox(height: 12),
 
+                  // 2. Emergency Red Flag Banner (Triggered ONLY on genuine emergency, NEVER on zero vitals)
                   if (shouldShowEmergency)
                     EmergencyRedFlagBanner(
                       isUrdu: isUrdu,
@@ -128,9 +155,11 @@ class ClinicalReportScreen extends StatelessWidget {
                       vitalTriggers: vitalTriggers,
                     ),
 
+                  // 3. Dermatological Vision AI Section
                   if (skin != null) _buildDermatologyCard(skin, isUrdu),
                   const SizedBox(height: 14),
 
+                  // 4. Clinical Vitals Summary (Hemodynamic Baseline)
                   _buildVitalsSummaryCard(
                     vitals: vitals,
                     hasValidVitals: hasValidVitals,
@@ -143,6 +172,7 @@ class ClinicalReportScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
 
+                  // 5. Unified Multimodal Diagnostic Synthesis
                   if (report != null)
                     _buildReportSynthesisCard(report, isUrdu)
                   else if (skin != null)
@@ -150,6 +180,7 @@ class ClinicalReportScreen extends StatelessWidget {
 
                   const SizedBox(height: 20),
 
+                  // 6. Action Button: Return / Finish
                   SizedBox(
                     height: 48,
                     child: ElevatedButton(
@@ -262,7 +293,7 @@ class ClinicalReportScreen extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        isUrdu ? 'ڈرما پلس نیورل انجن' : 'DermaPulse Neural Engine',
+                        isUrdu ? 'میڈی سکین اے آئی نیورل انجن' : 'MediScanAI Neural Engine',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
@@ -522,13 +553,15 @@ class ClinicalReportScreen extends StatelessWidget {
   }
 
   Widget _buildReportSynthesisCard(dynamic report, bool isUrdu) {
-
+    // Sanitize any residual third-party model names in synthesis narrative to MediScanAI
     final String sanitizedSynthesis = (report.clinicalSynthesis as String)
-        .replaceAll('local quantized EfficientNetV2-B3 model', 'on-device DermaPulse Edge-AI model')
-        .replaceAll('EfficientNetV2-B3', 'DermaPulse')
-        .replaceAll('EfficientNet', 'DermaPulse')
-        .replaceAll('DermNet Benchmark Dataset', 'DermaPulse Neural Engine')
-        .replaceAll('آن ڈیوائس ایفیشنٹ نیٹ ماڈل', 'ڈرما پلس نیورل انجن');
+        .replaceAll('local quantized EfficientNetV2-B3 model', 'on-device MediScanAI Edge-AI model')
+        .replaceAll('DermaPulse', 'MediScanAI')
+        .replaceAll('EfficientNetV2-B3', 'MediScanAI')
+        .replaceAll('EfficientNet', 'MediScanAI')
+        .replaceAll('DermNet Benchmark Dataset', 'MediScanAI Neural Engine')
+        .replaceAll('آن ڈیوائس ایفیشنٹ نیٹ ماڈل', 'میڈی سکین اے آئی نیورل انجن')
+        .replaceAll('ڈرما پلس نیورل انجن', 'میڈی سکین اے آئی نیورل انجن');
 
     return Card(
       elevation: 1.5,
@@ -573,15 +606,17 @@ class ClinicalReportScreen extends StatelessWidget {
               const SizedBox(height: 6),
               ...report.clinicalObservations.map(
                 (rawObs) {
-
+                  // Sanitize observation strings to ensure pure MediScanAI branding
                   final String obs = (rawObs as String)
                       .replaceAll('Quantized EfficientNetV2-B3 (DermNet Benchmark Dataset)',
-                          'DermaPulse Neural Engine (On-Device Edge AI)')
+                          'MediScanAI Neural Engine (On-Device Edge AI)')
                       .replaceAll('آن ڈیوائس ایفیشنٹ نیٹ ماڈل (موبائل ایج)',
-                          'ڈرما پلس نیورل انجن (آن ڈیوائس ایج اے آئی)')
-                      .replaceAll('EfficientNetV2-B3', 'DermaPulse')
-                      .replaceAll('EfficientNet', 'DermaPulse')
-                      .replaceAll('DermNet', 'DermaPulse');
+                          'میڈی سکین اے آئی نیورل انجن (آن ڈیوائس ایج اے آئی)')
+                      .replaceAll('DermaPulse', 'MediScanAI')
+                      .replaceAll('ڈرما پلس', 'میڈی سکین اے آئی')
+                      .replaceAll('EfficientNetV2-B3', 'MediScanAI')
+                      .replaceAll('EfficientNet', 'MediScanAI')
+                      .replaceAll('DermNet', 'MediScanAI');
 
                   final splitIndex = obs.indexOf(': ');
                   if (splitIndex != -1) {
@@ -617,6 +652,7 @@ class ClinicalReportScreen extends StatelessWidget {
     );
   }
 
+  /// Branded observation row for clinical observation items
   Widget _buildObservationRow({
     required String title,
     required String value,
@@ -694,8 +730,8 @@ class ClinicalReportScreen extends StatelessWidget {
             const Divider(height: 20),
             Text(
               isUrdu
-                  ? 'مقامی آن ڈیوائس ڈرما پلس ماڈل نے $confidencePercent% یقین کے ساتھ ${skin.conditionName} کی تشخیص کی ہے۔ حتمی ڈرموسکوپی کے لیے مستند ماہر امراض جلد سے رجوع کریں۔'
-                  : 'Visual inspection identified ${skin.conditionName} with $confidencePercent% confidence via on-device DermaPulse Edge-AI model. Consult a qualified dermatologist for definitive dermoscopy.',
+                  ? 'مقامی آن ڈیوائس میڈی سکین اے آئی ماڈل نے $confidencePercent% یقین کے ساتھ ${skin.conditionName} کی تشخیص کی ہے۔ حتمی ڈرموسکوپی کے لیے مستند ماہر امراض جلد سے رجوع کریں۔'
+                  : 'Visual inspection identified ${skin.conditionName} with $confidencePercent% confidence via on-device MediScanAI Edge-AI model. Consult a qualified dermatologist for definitive dermoscopy.',
               style: const TextStyle(fontSize: 12.5, height: 1.5, color: Color(0xFF1E293B)),
             ),
             const SizedBox(height: 12),
@@ -707,8 +743,8 @@ class ClinicalReportScreen extends StatelessWidget {
             _buildObservationRow(
               title: isUrdu ? "ماڈل ساخت" : "Model Architecture",
               value: isUrdu
-                  ? "ڈرما پلس نیورل انجن (آن ڈیوائس ایج اے آئی)"
-                  : "DermaPulse Neural Engine (On-Device Edge AI)",
+                  ? "میڈی سکین اے آئی نیورل انجن (آن ڈیوائس ایج اے آئی)"
+                  : "MediScanAI Neural Engine (On-Device Edge AI)",
             ),
             _buildObservationRow(
               title: isUrdu ? "مقامی تشخیصی یقین" : "Local Edge AI Certainty",
@@ -720,6 +756,117 @@ class ClinicalReportScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildDoctorVerificationCard(Map<String, dynamic> data, bool isUrdu) {
+    final status = data['status'] as String? ?? 'Pending Review';
+    if (status != 'Reviewed') return const SizedBox.shrink();
+
+    final notes = data['clinicianNotes'] as String? ?? '';
+    final doctor = data['reviewedBy'] as String? ?? 'Attending Clinician';
+    final reviewedAtRaw = data['reviewedAt'];
+    String formattedTime = '';
+    if (reviewedAtRaw != null) {
+      if (reviewedAtRaw is Timestamp) {
+        final dt = reviewedAtRaw.toDate();
+        formattedTime =
+            '${dt.day}/${dt.month}/${dt.year} ${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+      } else if (reviewedAtRaw is String) {
+        final dt = DateTime.tryParse(reviewedAtRaw);
+        if (dt != null) {
+          formattedTime =
+              '${dt.day}/${dt.month}/${dt.year} ${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+        } else {
+          formattedTime = reviewedAtRaw;
+        }
+      }
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF86EFAC), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF16A34A).withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF16A34A),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.verified_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isUrdu ? 'ڈاکٹر سے تصدیق شدہ' : 'Verified by Doctor',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF15803D),
+                      ),
+                    ),
+                    if (doctor.isNotEmpty)
+                      Text(
+                        '${isUrdu ? "ماہر امراض جلد:" : "Reviewed by"} $doctor${formattedTime.isNotEmpty ? " • $formattedTime" : ""}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF166534),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: Color(0xFFBBF7D0)),
+            const SizedBox(height: 10),
+            Text(
+              isUrdu
+                  ? 'ڈاکٹر کے ریمارکس اور نسخہ:'
+                  : 'Attending Clinician Prescription & Remarks:',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF14532D),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              notes,
+              style: const TextStyle(
+                fontSize: 13.5,
+                height: 1.45,
+                color: Color(0xFF1E293B),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

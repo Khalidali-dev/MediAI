@@ -39,18 +39,31 @@ class IotVitalsService {
   List<IotDeviceModel> get discoveredDevices =>
       List.unmodifiable(_discoveredDevices);
 
+
   BluetoothDevice? _activeBleDevice;
   StreamSubscription<List<ScanResult>>? _scanSubscription;
   StreamSubscription<BluetoothConnectionState>? _deviceStateSubscription;
 
+  bool _isSessionAttached = false;
+  bool get isSessionAttached => _isSessionAttached;
+
+  /// Returns true only if an IoT device is actively connected via BLE
+  /// with recent valid physiological telemetry streamed within the last 5 minutes.
+  bool get hasLiveConnectedVitals {
+    if (_connectionState != IotConnectionState.connected) return false;
+    if (_latestReading == null) return false;
+    final age = DateTime.now().difference(_latestReading!.timestamp);
+    return age.inMinutes < 5 &&
+        _latestReading!.heartRate > 40 &&
+        _latestReading!.spo2 > 70;
+  }
+
   Future<void> init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final savedJson = prefs.getString(_prefKeyLastVitals);
-      if (savedJson != null && savedJson.isNotEmpty) {
-        _latestReading = IotVitalsReading.fromJson(savedJson);
-        _vitalsController.add(_latestReading!);
-      }
+      await prefs.remove(_prefKeyLastVitals);
+      _latestReading = null;
+      _isSessionAttached = false;
     } catch (_) {}
   }
 
@@ -258,6 +271,7 @@ class IotVitalsService {
   Future<void> disconnectDevice() async {
     _updateConnectionState(IotConnectionState.disconnecting);
 
+
     try {
       await _activeBleDevice?.disconnect();
     } catch (_) {}
@@ -269,25 +283,28 @@ class IotVitalsService {
     _activeBleDevice = null;
     _deviceStateSubscription?.cancel();
     _connectedDevice = null;
+    _latestReading = null;
+    _isSessionAttached = false;
     _updateConnectionState(IotConnectionState.disconnected);
   }
 
   void _broadcastReading(IotVitalsReading reading) {
     _latestReading = reading;
     _vitalsController.add(reading);
-    _saveLatestReading(reading);
   }
 
   void recordExternalVitals(IotVitalsReading reading) {
     if (reading.heartRate > 40 && reading.spo2 > 70) {
+      _isSessionAttached = true;
       _broadcastReading(reading);
     }
   }
 
-  Future<void> _saveLatestReading(IotVitalsReading reading) async {
+  void clearSessionVitals() {
+    _isSessionAttached = false;
+    _latestReading = null;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefKeyLastVitals, reading.toJson());
+      SharedPreferences.getInstance().then((p) => p.remove(_prefKeyLastVitals));
     } catch (_) {}
   }
 

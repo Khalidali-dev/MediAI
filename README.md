@@ -1,13 +1,13 @@
-# MediAI - Edge-AI Dermatological Triage and Biosensor Telemetry System
+# MediScanAI - Edge-AI Dermatological Triage and Biosensor Telemetry System
 
-MediAI is a specialized, zero-cloud medical edge platform developed for low-resource and rural clinics across Pakistan where internet connectivity is intermittent or completely absent. It integrates localized on-device deep learning triage, multi-modal medical IoT telemetry, an embedded DRAP pharmacology database, and safe clinical guardrails.
+MediScanAI is a specialized, zero-cloud medical edge platform developed for low-resource and rural clinics across Pakistan where internet connectivity is intermittent or completely absent. It integrates localized on-device deep learning triage, multi-modal medical IoT telemetry, an embedded DRAP pharmacology database, and safe clinical guardrails.
 
 ---
 
 ## 1. System Architecture & Zero-Cloud Edge Pipeline
 
 - **100% On-Device Framework**: Operates entirely offline without requiring cloud APIs, external microservices, or internet connectivity.
-- **DermaPulse Neural Engine**: Executes quantized INT8/FP16 models via the local TensorFlow Lite (TFLite) C++ runtime with persistent 4-thread CPU interpreter execution.
+- **MediScanAI Neural Engine**: Executes quantized INT8/FP16 models via the local TensorFlow Lite (TFLite) C++ runtime with persistent 4-thread CPU interpreter execution.
 - **Ultra-Low Latency (<90ms)**: Edge inference executes in under 90 milliseconds on mobile ARM chipsets, enabling immediate clinical feedback in primary healthcare centers.
 - **Deterministic Edge Synthesis**: Clinical summaries, bilingual explanations, observations, and recommendations are synthesized locally on-device.
 
@@ -15,7 +15,7 @@ MediAI is a specialized, zero-cloud medical edge platform developed for low-reso
 
 ## 2. Input Quality Gate & Skin Tone Fairness
 
-MediAI replaces naive heuristic HSV filtering with an on-device multi-stage quality assurance gate:
+MediScanAI replaces naive heuristic HSV filtering with an on-device multi-stage quality assurance gate:
 1. **Laplacian Variance Motion-Blur Rejection**:
    - Convolves downsampled grayscale frames with a discrete $3 \times 3$ Laplacian kernel.
    - Measures edge sharpness variance; images falling below threshold ($\sigma^2 < 14.0$) are rejected before model inference with bilingual retake guidance.
@@ -25,7 +25,7 @@ MediAI replaces naive heuristic HSV filtering with an on-device multi-stage qual
    - Specifically calibrated for the ethnic demographic baseline of South Asian populations (Fitzpatrick skin types III, IV, and V).
    - Utilizes dual YCbCr and normalized RGB chromaticity models to prevent false out-of-domain rejections of darker or tanned skin tones and active erythematous/inflammatory lesions.
 4. **Demographic Baseline Dataset**:
-   - Primary diagnostic classifiers are powered by the proprietary DermaPulse clinical dataset (24 clinical dermatological classes), with demographic baseline characteristics explicitly documented.
+   - Primary diagnostic classifiers are powered by the curated MediScanAI clinical dataset (24 clinical dermatological classes), with demographic baseline characteristics explicitly documented.
 
 ---
 

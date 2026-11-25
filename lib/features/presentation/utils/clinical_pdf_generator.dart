@@ -489,7 +489,7 @@ class ClinicalPdfGenerator {
                           ],
                         ),
                         pw.SizedBox(height: 4),
-
+                        // 1. Scientific Benchmark Terminology
                         pw.Text(
                           summary
                                   .skinAnalysis
@@ -508,7 +508,7 @@ class ClinicalPdfGenerator {
                           ),
                         ),
                         pw.SizedBox(height: 2),
-
+                        // 2. Plain Vernacular English
                         pw.Text(
                           'Plain Vernacular: ${summary.skinAnalysis.taxonomy.plainVernacularEn}',
                           style: pw.TextStyle(
@@ -518,7 +518,7 @@ class ClinicalPdfGenerator {
                           ),
                         ),
                         pw.SizedBox(height: 2),
-
+                        // 3. Pakistani Regional Context in Urdu script
                         buildUrduText(
                           summary.skinAnalysis.taxonomy.regionalUrduContext,
                           font: urduFont,

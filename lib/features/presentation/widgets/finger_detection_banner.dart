@@ -17,12 +17,24 @@ class FingerDetectionBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (hasFinger) {
-      final bannerBg = isDarkMode ? const Color(0xFF0F261D) : const Color(0xFFE8F5E9);
-      final borderColor = isDarkMode ? const Color(0xFF1B5E20) : const Color(0xFFA5D6A7);
-      final titleColor = isDarkMode ? const Color(0xFF69F0AE) : const Color(0xFF1B5E20);
-      final badgeBg = isDarkMode ? const Color(0xFF1B5E20) : const Color(0xFFC8E6C9);
-      final badgeTextColor = isDarkMode ? const Color(0xFFB9F6CA) : const Color(0xFF1B5E20);
-      final subtitleColor = isDarkMode ? const Color(0xFF81C784) : Colors.green.shade800;
+      final bannerBg = isDarkMode
+          ? const Color(0xFF0F261D)
+          : const Color(0xFFE8F5E9);
+      final borderColor = isDarkMode
+          ? const Color(0xFF1B5E20)
+          : const Color(0xFFA5D6A7);
+      final titleColor = isDarkMode
+          ? const Color(0xFF69F0AE)
+          : const Color(0xFF1B5E20);
+      final badgeBg = isDarkMode
+          ? const Color(0xFF1B5E20)
+          : const Color(0xFFC8E6C9);
+      final badgeTextColor = isDarkMode
+          ? const Color(0xFFB9F6CA)
+          : const Color(0xFF1B5E20);
+      final subtitleColor = isDarkMode
+          ? const Color(0xFF81C784)
+          : Colors.green.shade800;
 
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -32,7 +44,8 @@ class FingerDetectionBanner extends StatelessWidget {
           border: Border.all(color: borderColor),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF00E676).withValues(alpha: isDarkMode ? 0.08 : 0.05),
+              color: const Color(0xFF00E676)
+                  .withValues(alpha: isDarkMode ? 0.08 : 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -69,7 +82,10 @@ class FingerDetectionBanner extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: badgeBg,
                           borderRadius: BorderRadius.circular(6),
@@ -88,10 +104,7 @@ class FingerDetectionBanner extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     'Signal Quality: $signalQuality% • Steady photoplethysmogram acquired',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: subtitleColor,
-                    ),
+                    style: TextStyle(fontSize: 11, color: subtitleColor),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -102,10 +115,18 @@ class FingerDetectionBanner extends StatelessWidget {
       );
     }
 
-    final bannerBg = isDarkMode ? const Color(0xFF261A0E) : const Color(0xFFFFF3E0);
-    final borderColor = isDarkMode ? const Color(0xFFE65100) : const Color(0xFFFFCC80);
-    final titleColor = isDarkMode ? const Color(0xFFFFB74D) : const Color(0xFFE65100);
-    final subtitleColor = isDarkMode ? const Color(0xFFFFCC80) : Colors.orange.shade900;
+    final bannerBg = isDarkMode
+        ? const Color(0xFF261A0E)
+        : const Color(0xFFFFF3E0);
+    final borderColor = isDarkMode
+        ? const Color(0xFFE65100)
+        : const Color(0xFFFFCC80);
+    final titleColor = isDarkMode
+        ? const Color(0xFFFFB74D)
+        : const Color(0xFFE65100);
+    final subtitleColor = isDarkMode
+        ? const Color(0xFFFFCC80)
+        : Colors.orange.shade900;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -130,7 +151,11 @@ class FingerDetectionBanner extends StatelessWidget {
               color: Colors.orange.shade800,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.pan_tool_outlined, color: Colors.white, size: 18),
+            child: const Icon(
+              Icons.pan_tool_outlined,
+              color: Colors.white,
+              size: 18,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -153,18 +178,24 @@ class FingerDetectionBanner extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.amber.shade900.withValues(alpha: 0.4),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.amber.shade700, width: 0.8),
+                        border: Border.all(
+                          color: Colors.amber.shade700,
+                          width: 0.8,
+                        ),
                       ),
                       child: const Text(
                         'NO SENSOR CONTACT',
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFFFFD54F),
+                          color: Colors.black,
                           letterSpacing: 0.3,
                         ),
                       ),
@@ -174,10 +205,7 @@ class FingerDetectionBanner extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   'Place finger gently on the biometric scanner.',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: subtitleColor,
-                  ),
+                  style: TextStyle(fontSize: 11.5, color: subtitleColor),
                   overflow: TextOverflow.ellipsis,
                 ),
               ],

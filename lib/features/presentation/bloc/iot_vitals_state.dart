@@ -1,15 +1,15 @@
 import 'package:flutter/foundation.dart';
 
+import '../../domain/entities/ble_device_info_entity.dart';
 import '../../domain/entities/clinical_session_entities.dart';
 import '../../domain/entities/iot_telemetry_entity.dart';
-import '../../domain/entities/usb_port_info_entity.dart';
 
-class UsbSerialState {
+class IotVitalsState {
   final IotTransportMode activeTransportMode;
   final DualModeConnectionStatus status;
   final IotTelemetryEntity? currentTelemetry;
-  final List<UsbPortInfoEntity> availablePorts;
-  final UsbPortInfoEntity? selectedPort;
+  final List<BleDeviceInfoEntity> availablePorts;
+  final BleDeviceInfoEntity? selectedPort;
   final List<IotTelemetryEntity> telemetryHistory;
   final List<String> rawLogs;
   final bool showRawConsole;
@@ -21,8 +21,8 @@ class UsbSerialState {
   final VitalsSnapshot? lockedSnapshot;
   final bool isSnapshotLocked;
 
-  const UsbSerialState({
-    this.activeTransportMode = IotTransportMode.usbOtg,
+  const IotVitalsState({
+    this.activeTransportMode = IotTransportMode.ble,
     this.status = DualModeConnectionStatus.disconnected,
     this.currentTelemetry,
     this.availablePorts = const [],
@@ -39,8 +39,8 @@ class UsbSerialState {
     this.isSnapshotLocked = false,
   });
 
-  bool get isUsbMode => activeTransportMode == IotTransportMode.usbOtg;
-  bool get isBleMode => activeTransportMode == IotTransportMode.ble;
+  bool get isUsbMode => false;
+  bool get isBleMode => true;
 
   bool get isConnected =>
       status == DualModeConnectionStatus.connected ||
@@ -59,18 +59,18 @@ class UsbSerialState {
         spo2: currentTelemetry!.spo2,
         temperature: currentTelemetry!.temp,
         capturedAt: currentTelemetry!.timestamp,
-        isLocked: isSnapshotLocked,
+        isLocked: false,
       );
     }
     return lockedSnapshot;
   }
 
-  UsbSerialState copyWith({
+  IotVitalsState copyWith({
     IotTransportMode? activeTransportMode,
     DualModeConnectionStatus? status,
     IotTelemetryEntity? currentTelemetry,
-    List<UsbPortInfoEntity>? availablePorts,
-    UsbPortInfoEntity? selectedPort,
+    List<BleDeviceInfoEntity>? availablePorts,
+    BleDeviceInfoEntity? selectedPort,
     List<IotTelemetryEntity>? telemetryHistory,
     List<String>? rawLogs,
     bool? showRawConsole,
@@ -81,9 +81,8 @@ class UsbSerialState {
     String? errorMessage,
     VitalsSnapshot? lockedSnapshot,
     bool? isSnapshotLocked,
-    bool clearLockedSnapshot = false,
   }) {
-    return UsbSerialState(
+    return IotVitalsState(
       activeTransportMode: activeTransportMode ?? this.activeTransportMode,
       status: status ?? this.status,
       currentTelemetry: currentTelemetry ?? this.currentTelemetry,
@@ -97,48 +96,41 @@ class UsbSerialState {
       baudRate: baudRate ?? this.baudRate,
       bleRssi: bleRssi ?? this.bleRssi,
       errorMessage: errorMessage,
-      lockedSnapshot: clearLockedSnapshot ? null : (lockedSnapshot ?? this.lockedSnapshot),
-      isSnapshotLocked: clearLockedSnapshot ? false : (isSnapshotLocked ?? this.isSnapshotLocked),
+      lockedSnapshot: lockedSnapshot ?? this.lockedSnapshot,
+      isSnapshotLocked: isSnapshotLocked ?? this.isSnapshotLocked,
     );
   }
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is UsbSerialState &&
+      other is IotVitalsState &&
           runtimeType == other.runtimeType &&
           activeTransportMode == other.activeTransportMode &&
           status == other.status &&
           currentTelemetry == other.currentTelemetry &&
           listEquals(availablePorts, other.availablePorts) &&
           selectedPort == other.selectedPort &&
-          listEquals(telemetryHistory, other.telemetryHistory) &&
-          listEquals(rawLogs, other.rawLogs) &&
           showRawConsole == other.showRawConsole &&
           packetsReceived == other.packetsReceived &&
           parseErrorsCount == other.parseErrorsCount &&
-          baudRate == other.baudRate &&
-          bleRssi == other.bleRssi &&
-          errorMessage == other.errorMessage &&
           lockedSnapshot == other.lockedSnapshot &&
-          isSnapshotLocked == other.isSnapshotLocked;
+          isSnapshotLocked == other.isSnapshotLocked &&
+          errorMessage == other.errorMessage;
 
   @override
-  int get hashCode => Object.hash(
-        activeTransportMode,
-        status,
-        currentTelemetry,
-        Object.hashAll(availablePorts),
-        selectedPort,
-        Object.hashAll(telemetryHistory),
-        Object.hashAll(rawLogs),
-        showRawConsole,
-        packetsReceived,
-        parseErrorsCount,
-        baudRate,
-        bleRssi,
-        errorMessage,
-        lockedSnapshot,
-        isSnapshotLocked,
-      );
+  int get hashCode =>
+      activeTransportMode.hashCode ^
+      status.hashCode ^
+      currentTelemetry.hashCode ^
+      availablePorts.hashCode ^
+      selectedPort.hashCode ^
+      showRawConsole.hashCode ^
+      packetsReceived.hashCode ^
+      parseErrorsCount.hashCode ^
+      lockedSnapshot.hashCode ^
+      isSnapshotLocked.hashCode ^
+      errorMessage.hashCode;
 }
+
+typedef UsbSerialState = IotVitalsState;

@@ -3,11 +3,14 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/models/clinic_recommendation_model.dart';
 import '../../../core/models/scan_record_model.dart';
 import '../../../core/models/triage_draft_model.dart';
 import '../../../core/services/clinic_locator_service.dart';
+import '../../../core/services/local_media_storage_service.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/services/network_connectivity_service.dart';
+import '../../../core/services/patient_profile_service.dart';
 import '../../../core/services/scan_history_storage.dart';
 import '../../../core/services/triage_draft_storage.dart';
 import '../../data/data.dart';
@@ -25,6 +28,8 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
   String? _currentScanRecordId;
   String? _currentAnatomicalLocation;
   String? _currentLesionTag;
+
+  String? get currentScanRecordId => _currentScanRecordId;
 
   TriageBloc({required this.repository, SkinTfliteDatasource? skinDatasource})
     : _skinDatasource = skinDatasource ?? SkinTfliteDatasource(),
@@ -65,9 +70,20 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
         labels: _cachedLabels!,
       );
 
-      _currentSkinAnalysis = skinAnalysis;
       final scanId = 'scan_${DateTime.now().millisecondsSinceEpoch}';
       _currentScanRecordId = scanId;
+
+      // FYP Core Constraint: ZERO FIREBASE STORAGE BILLING ($0 COST)
+      // Save high-resolution skin lesion image strictly to local device storage.
+      final permanentLocalPath =
+          await LocalMediaStorageService.instance.saveImagePermanently(
+        sourcePath: event.imagePath,
+        encounterId: scanId,
+      );
+
+      final analysisWithLocalPath =
+          skinAnalysis.copyWith(imagePath: permanentLocalPath);
+      _currentSkinAnalysis = analysisWithLocalPath;
 
       final initialRecommendations = <String>[];
       if (skinAnalysis.explanation != null &&
@@ -108,17 +124,32 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
         lesionName: recordedLesionName,
         riskLevel: recordedRiskLevel,
         confidenceScore: skinAnalysis.confidence,
-        thumbnailPath: event.imagePath,
+        thumbnailPath: permanentLocalPath,
         clinicalRecommendations: initialRecommendations,
         recommendedClinics: const [],
         anatomicalLocation: _currentAnatomicalLocation,
         lesionTag: _currentLesionTag,
+        hasLocalMedia: true,
       );
       await ScanHistoryStorage.saveScan(initialRecord);
 
+      // Automatically sync completed scan encounter to Firestore in background
+      try {
+        await repository.saveSkinScanEncounter(
+          scanId: scanId,
+          skinAnalysis: analysisWithLocalPath,
+          anatomicalLocation: _currentAnatomicalLocation,
+          lesionTag: _currentLesionTag,
+        );
+      } catch (e, stack) {
+        debugPrint(
+          '[TriageBloc] Background Firestore sync notice on scan completion: $e\n$stack',
+        );
+      }
+
       emit(
         TriageSkinAnalyzed(
-          skinAnalysis: skinAnalysis,
+          skinAnalysis: analysisWithLocalPath,
         ),
       );
 
@@ -156,9 +187,10 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
       return;
     }
 
+
     final isOnline = await NetworkConnectivityService.isNetworkAvailable();
     if (!isOnline) {
-
+      // Offline Edge Mode: save draft record locally for syncing when connectivity returns
       final draft = TriageDraft(
         id: 'draft_${DateTime.now().millisecondsSinceEpoch}',
         imagePath: _currentSkinAnalysis!.imagePath,
@@ -188,15 +220,32 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
       );
 
       final pos = await LocationService.instance.getCurrentCoordinates();
-      final nearbyList = pos != null
-          ? await ClinicLocatorService.getNearbyClinics(
-              pos.latitude,
-              pos.longitude,
-            )
-          : ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
-      final clinics = nearbyList.take(3).toList();
+      List<ClinicRecommendation> nearbyList = [];
+      if (pos != null) {
+        nearbyList = await ClinicLocatorService.getNearbyClinics(
+          pos.latitude,
+          pos.longitude,
+        );
+      } else {
+        final cityCoords = await ClinicLocatorService.resolveCityCoordinates(
+          PatientProfileService.profile.city,
+        );
+        if (cityCoords != null) {
+          nearbyList = await ClinicLocatorService.getNearbyClinics(
+            cityCoords.lat,
+            cityCoords.lng,
+          );
+        }
+      }
+      final clinics = nearbyList
+          .where((c) => (c.distanceKm ?? 999.0) <= 35.0)
+          .take(3)
+          .toList();
 
-      final enrichedSummary = summary.copyWith(recommendedClinics: clinics);
+      final enrichedSummary = summary.copyWith(
+        id: _currentScanRecordId ?? summary.id,
+        recommendedClinics: clinics,
+      );
       await repository.saveTriageSummary(enrichedSummary);
 
       if (_currentScanRecordId != null && _currentSkinAnalysis != null) {
@@ -226,6 +275,7 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
             recommendedClinics: clinics,
             anatomicalLocation: _currentAnatomicalLocation,
             lesionTag: _currentLesionTag,
+            hasLocalMedia: true,
           ),
         );
       }
@@ -245,17 +295,31 @@ class TriageBloc extends Bloc<TriageEvent, TriageState> {
     Future<void>(() async {
       try {
         final pos = await LocationService.instance.getCurrentCoordinates();
+        List<ClinicRecommendation> nearbyList = [];
         if (pos != null) {
-          final nearbyList = await ClinicLocatorService.getNearbyClinics(
+          nearbyList = await ClinicLocatorService.getNearbyClinics(
             pos.latitude,
             pos.longitude,
           );
-          final clinics = nearbyList.take(3).toList();
-          if (clinics.isNotEmpty) {
-            await ScanHistoryStorage.saveScan(
-              baseRecord.copyWith(recommendedClinics: clinics),
+        } else {
+          final cityCoords = await ClinicLocatorService.resolveCityCoordinates(
+            PatientProfileService.profile.city,
+          );
+          if (cityCoords != null) {
+            nearbyList = await ClinicLocatorService.getNearbyClinics(
+              cityCoords.lat,
+              cityCoords.lng,
             );
           }
+        }
+        final clinics = nearbyList
+            .where((c) => (c.distanceKm ?? 999.0) <= 35.0)
+            .take(3)
+            .toList();
+        if (clinics.isNotEmpty) {
+          await ScanHistoryStorage.saveScan(
+            baseRecord.copyWith(recommendedClinics: clinics),
+          );
         }
       } catch (_) {
       }

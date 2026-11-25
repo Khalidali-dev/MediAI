@@ -21,4 +21,13 @@ abstract class ISkinTriageRepository {
   });
 
   Future<void> saveTriageSummary(TriageSummaryEntity summary);
+
+  Future<void> saveSkinScanEncounter({
+    required String scanId,
+    required SkinAnalysisEntity skinAnalysis,
+    String? anatomicalLocation,
+    String? lesionTag,
+    String? symptoms,
+    String? medication,
+  });
 }

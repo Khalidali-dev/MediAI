@@ -223,4 +223,55 @@ class SkinAnalysisEntity {
     }
     return TriageTier.highConfidenceLesion;
   }
+
+  SkinAnalysisEntity copyWith({
+    String? conditionName,
+    double? confidence,
+    String? confidenceScore,
+    String? riskLevel,
+    List<SkinPrediction>? topPredictions,
+    Map<String, double>? rawProbabilities,
+    bool? isHighRisk,
+    String? imagePath,
+    String? explanation,
+    TriageTier? tier,
+    String? friendlyNameEn,
+    String? friendlyNameUr,
+    String? urgencyTagEn,
+    String? urgencyTagUr,
+    String? instructionEn,
+    String? instructionUr,
+    bool? isDifferentialAssessment,
+    bool? isIndeterminate,
+    bool? isSeverePathology,
+    String? criticalReferralWarningEn,
+    String? criticalReferralWarningUr,
+  }) {
+    return SkinAnalysisEntity(
+      conditionName: conditionName ?? this.conditionName,
+      confidence: confidence ?? this.confidence,
+      confidenceScore: confidenceScore ?? this.confidenceScore,
+      riskLevel: riskLevel ?? this.riskLevel,
+      topPredictions: topPredictions ?? this.topPredictions,
+      rawProbabilities: rawProbabilities ?? this.rawProbabilities,
+      isHighRisk: isHighRisk ?? this.isHighRisk,
+      imagePath: imagePath ?? this.imagePath,
+      explanation: explanation ?? this.explanation,
+      tier: tier ?? this.tier,
+      friendlyNameEn: friendlyNameEn ?? this.friendlyNameEn,
+      friendlyNameUr: friendlyNameUr ?? this.friendlyNameUr,
+      urgencyTagEn: urgencyTagEn ?? this.urgencyTagEn,
+      urgencyTagUr: urgencyTagUr ?? this.urgencyTagUr,
+      instructionEn: instructionEn ?? this.instructionEn,
+      instructionUr: instructionUr ?? this.instructionUr,
+      isDifferentialAssessment:
+          isDifferentialAssessment ?? this.isDifferentialAssessment,
+      isIndeterminate: isIndeterminate ?? this.isIndeterminate,
+      isSeverePathology: isSeverePathology ?? this.isSeverePathology,
+      criticalReferralWarningEn:
+          criticalReferralWarningEn ?? this.criticalReferralWarningEn,
+      criticalReferralWarningUr:
+          criticalReferralWarningUr ?? this.criticalReferralWarningUr,
+    );
+  }
 }

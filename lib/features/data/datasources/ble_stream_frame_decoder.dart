@@ -15,15 +15,15 @@ class DecodedFrameResult {
   });
 }
 
-class SerialStreamFrameDecoder {
+class BleStreamFrameDecoder {
   final StringBuffer _buffer = StringBuffer();
   final int maxBufferSizeBytes;
   int _sequenceCounter = 0;
   final String devicePort;
 
-  SerialStreamFrameDecoder({
+  BleStreamFrameDecoder({
     this.maxBufferSizeBytes = 4096,
-    this.devicePort = 'USB-CDC',
+    this.devicePort = 'BLE-GATT',
   });
 
   DecodedFrameResult processBytes(Uint8List bytes) {
@@ -34,7 +34,6 @@ class SerialStreamFrameDecoder {
         malformedFrames: [],
       );
     }
-
     final incomingString = utf8.decode(bytes, allowMalformed: true);
     return processChunk(incomingString);
   }
@@ -51,51 +50,40 @@ class SerialStreamFrameDecoder {
     _buffer.write(chunk);
 
     if (_buffer.length > maxBufferSizeBytes) {
-      final current = _buffer.toString();
-      final lastNewline = current.lastIndexOf('\n');
+      final text = _buffer.toString();
       _buffer.clear();
-      if (lastNewline != -1 && lastNewline < current.length - 1) {
-
-        _buffer.write(current.substring(lastNewline + 1));
-      }
+      _buffer.write(text.substring(text.length - (maxBufferSizeBytes ~/ 2)));
     }
 
-    final accumulated = _buffer.toString();
-    if (!accumulated.contains('\n')) {
+    final bufferContent = _buffer.toString();
+    final lines = bufferContent.split('\n');
 
-      return const DecodedFrameResult(
-        rawFrames: [],
-        validTelemetry: [],
-        malformedFrames: [],
-      );
-    }
-
-    final segments = accumulated.split('\n');
-
-    final trailingFragment = segments.removeLast();
     _buffer.clear();
-    _buffer.write(trailingFragment);
+    if (!bufferContent.endsWith('\n')) {
+      _buffer.write(lines.removeLast());
+    }
 
-    final rawFrames = <String>[];
-    final validTelemetry = <IotTelemetryModel>[];
-    final malformedFrames = <String>[];
+    final List<String> rawFrames = [];
+    final List<IotTelemetryModel> validTelemetry = [];
+    final List<String> malformedFrames = [];
 
-    for (final rawSegment in segments) {
-      final sanitized = rawSegment.replaceAll('\r', '').replaceAll('\x00', '').trim();
-      if (sanitized.isEmpty) continue;
+    for (final rawLine in lines) {
+      final trimmed = rawLine.trim();
+      if (trimmed.isEmpty) continue;
 
-      rawFrames.add(sanitized);
+      rawFrames.add(trimmed);
+      _sequenceCounter++;
 
-      final parsed = IotTelemetryModel.tryParseJson(
-        sanitized,
+      final model = IotTelemetryModel.tryParseJson(
+        trimmed,
         devicePort: devicePort,
-        packetSequence: ++_sequenceCounter,
+        packetSequence: _sequenceCounter,
       );
 
-      if (parsed != null) {
-        validTelemetry.add(parsed);
+      if (model != null) {
+        validTelemetry.add(model);
       } else {
-        malformedFrames.add(sanitized);
+        malformedFrames.add(trimmed);
       }
     }
 
@@ -110,6 +98,7 @@ class SerialStreamFrameDecoder {
     _buffer.clear();
     _sequenceCounter = 0;
   }
-
-  int get currentBufferSize => _buffer.length;
 }
+
+typedef SerialStreamFrameDecoder = BleStreamFrameDecoder;
+

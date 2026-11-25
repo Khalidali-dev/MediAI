@@ -1,6 +1,8 @@
 import 'skin_analysis_entity.dart';
 import 'triage_summary_entity.dart';
 
+/// Clinical stabilization snapshot of patient physiological biometrics.
+/// Persisted and frozen when sensor contact is released.
 class VitalsSnapshot {
   final int heartRate;
   final int spo2;
@@ -104,7 +106,9 @@ class VitalsSnapshot {
       'VitalsSnapshot($heartRate BPM, $spo2% SpO2, $temperature°C at $formattedCaptureTime)';
 }
 
+/// Vision AI Dermatological Scan Result attached to a Clinical Session.
 class SkinScanResult {
+  final String? encounterId;
   final String imagePath;
   final String conditionName;
   final double confidence;
@@ -114,6 +118,7 @@ class SkinScanResult {
   final SkinAnalysisEntity? entity;
 
   const SkinScanResult({
+    this.encounterId,
     required this.imagePath,
     required this.conditionName,
     required this.confidence,
@@ -124,6 +129,7 @@ class SkinScanResult {
   });
 
   SkinScanResult copyWith({
+    String? encounterId,
     String? imagePath,
     String? conditionName,
     double? confidence,
@@ -133,6 +139,7 @@ class SkinScanResult {
     SkinAnalysisEntity? entity,
   }) {
     return SkinScanResult(
+      encounterId: encounterId ?? this.encounterId,
       imagePath: imagePath ?? this.imagePath,
       conditionName: conditionName ?? this.conditionName,
       confidence: confidence ?? this.confidence,
@@ -145,6 +152,7 @@ class SkinScanResult {
 
   Map<String, dynamic> toJson() {
     return {
+      if (encounterId != null) 'encounterId': encounterId,
       'imagePath': imagePath,
       'conditionName': conditionName,
       'confidence': confidence,
@@ -193,6 +201,7 @@ class SkinScanResult {
       scannedAt.hashCode;
 }
 
+/// Lifecycle status for cross-feature clinical assessment session
 enum SessionStatus {
   idle,
   capturing,
@@ -200,6 +209,7 @@ enum SessionStatus {
   completed,
 }
 
+/// Combined clinical-grade diagnostic report merging hemodynamic baseline and visual dermatology AI
 class UnifiedClinicalReport {
   final String reportId;
   final VitalsSnapshot? vitals;

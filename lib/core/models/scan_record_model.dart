@@ -13,6 +13,7 @@ class ScanRecord {
   final List<ClinicRecommendation> recommendedClinics;
   final String? anatomicalLocation;
   final String? lesionTag;
+  final bool hasLocalMedia;
 
   const ScanRecord({
     required this.id,
@@ -25,6 +26,7 @@ class ScanRecord {
     this.recommendedClinics = const [],
     this.anatomicalLocation,
     this.lesionTag,
+    this.hasLocalMedia = true,
   });
 
   Map<String, dynamic> toMap() {
@@ -39,6 +41,7 @@ class ScanRecord {
       'recommendedClinics': recommendedClinics.map((c) => c.toMap()).toList(),
       'anatomicalLocation': anatomicalLocation,
       'lesionTag': lesionTag,
+      'hasLocalMedia': hasLocalMedia,
     };
   }
 
@@ -65,6 +68,7 @@ class ScanRecord {
           [],
       anatomicalLocation: map['anatomicalLocation'] as String?,
       lesionTag: map['lesionTag'] as String?,
+      hasLocalMedia: map['hasLocalMedia'] as bool? ?? true,
     );
   }
 
@@ -84,6 +88,7 @@ class ScanRecord {
     List<ClinicRecommendation>? recommendedClinics,
     String? anatomicalLocation,
     String? lesionTag,
+    bool? hasLocalMedia,
   }) {
     return ScanRecord(
       id: id ?? this.id,
@@ -97,6 +102,7 @@ class ScanRecord {
       recommendedClinics: recommendedClinics ?? this.recommendedClinics,
       anatomicalLocation: anatomicalLocation ?? this.anatomicalLocation,
       lesionTag: lesionTag ?? this.lesionTag,
+      hasLocalMedia: hasLocalMedia ?? this.hasLocalMedia,
     );
   }
 }

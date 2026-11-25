@@ -73,19 +73,34 @@ class _GenUiSurfaceViewState extends State<GenUiSurfaceView> {
           pos.longitude,
         );
       } else {
-        clinics = ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
+        final cityCoords = await ClinicLocatorService.resolveCityCoordinates(area);
+        if (cityCoords != null) {
+          clinics = await ClinicLocatorService.getNearbyClinics(
+            cityCoords.lat,
+            cityCoords.lng,
+          );
+        }
       }
       if (mounted) {
         setState(() {
           _currentPosition = pos;
           _detectedCity = area;
-          _nearbyClinics = clinics.isNotEmpty ? clinics : widget.summary.recommendedClinics;
+          final validSummaryClinics = widget.summary.recommendedClinics
+              .where((c) => (c.distanceKm ?? 999.0) <= 35.0)
+              .toList();
+          _nearbyClinics = clinics.isNotEmpty ? clinics : validSummaryClinics;
         });
       }
     } catch (_) {
       if (mounted) {
+        final pos = _currentPosition;
         setState(() {
-          _nearbyClinics = ClinicLocatorService.getOfflineCachedClinics(31.4239, 73.0845);
+          _nearbyClinics = pos != null
+              ? ClinicLocatorService.getOfflineCachedClinics(
+                  pos.latitude,
+                  pos.longitude,
+                )
+              : <ClinicRecommendation>[];
         });
       }
     }
@@ -572,7 +587,9 @@ class _GenUiSurfaceViewState extends State<GenUiSurfaceView> {
 
   Widget _buildRecommendedClinicsSection(bool isUrdu) {
     final detectedArea = _detectedCity ?? PatientProfileService.profile.city;
-    final allClinics = _nearbyClinics ?? widget.summary.recommendedClinics;
+    final allClinics = (_nearbyClinics ?? widget.summary.recommendedClinics)
+        .where((c) => (c.distanceKm ?? 999.0) <= 35.0)
+        .toList();
 
     final previewClinics = allClinics.take(3).toList();
     if (previewClinics.isEmpty) return const SizedBox.shrink();

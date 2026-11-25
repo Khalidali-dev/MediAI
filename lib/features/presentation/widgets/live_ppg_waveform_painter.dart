@@ -7,6 +7,7 @@ class LivePpgWaveformWidget extends StatelessWidget {
   final bool isMeasuring;
   final List<IotTelemetryEntity> telemetryHistory;
   final Color primaryColor;
+  final bool isDarkMode;
 
   const LivePpgWaveformWidget({
     super.key,
@@ -15,6 +16,7 @@ class LivePpgWaveformWidget extends StatelessWidget {
     this.isMeasuring = true,
     this.telemetryHistory = const [],
     this.primaryColor = const Color(0xFF00E5FF),
+    this.isDarkMode = false,
   });
 
   @override
@@ -27,6 +29,7 @@ class LivePpgWaveformWidget extends StatelessWidget {
         isMeasuring: isMeasuring,
         telemetryHistory: telemetryHistory,
         waveColor: primaryColor,
+        isDarkMode: isDarkMode,
       ),
     );
   }
@@ -38,6 +41,7 @@ class _PpgWaveformPainter extends CustomPainter {
   final bool isMeasuring;
   final List<IotTelemetryEntity> telemetryHistory;
   final Color waveColor;
+  final bool isDarkMode;
 
   _PpgWaveformPainter({
     required this.bpm,
@@ -45,6 +49,7 @@ class _PpgWaveformPainter extends CustomPainter {
     required this.isMeasuring,
     required this.telemetryHistory,
     required this.waveColor,
+    this.isDarkMode = false,
   });
 
   @override
@@ -52,11 +57,14 @@ class _PpgWaveformPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(16));
 
+    // Clip to rounded border
     canvas.clipRRect(rrect);
 
-    final bgPaint = Paint()..color = const Color(0xFF0A1917);
+    // High-contrast clinical background (dark or crisp white)
+    final bgPaint = Paint()..color = isDarkMode ? const Color(0xFF0A1917) : Colors.white;
     canvas.drawRect(rect, bgPaint);
 
+    // Draw ECG/PPG Medical Grid
     _drawMedicalGrid(canvas, size);
 
     final midY = size.height * 0.62;
@@ -65,15 +73,19 @@ class _PpgWaveformPainter extends CustomPainter {
     final path = Path();
     final width = size.width;
 
+    final strokeColor = hasFinger
+        ? (isDarkMode ? waveColor : const Color(0xFF00796B))
+        : (isDarkMode ? Colors.amber.shade400 : const Color(0xFFE65100));
+
     final wavePaint = Paint()
-      ..color = hasFinger ? waveColor : Colors.amber.shade400
+      ..color = strokeColor
       ..strokeWidth = 2.4
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
     final glowPaint = Paint()
-      ..color = (hasFinger ? waveColor : Colors.amber.shade400).withValues(alpha: 0.35)
+      ..color = strokeColor.withValues(alpha: isDarkMode ? 0.35 : 0.15)
       ..strokeWidth = 6.0
       ..style = PaintingStyle.stroke
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
@@ -82,13 +94,13 @@ class _PpgWaveformPainter extends CustomPainter {
     double? leadingHeadY;
 
     if (!hasFinger || effectiveBpm == 0 || telemetryHistory.isEmpty) {
-
+      // Deterministic Flatline: Absolutely zero synthetic noise when finger is lifted
       path.moveTo(0, midY);
       path.lineTo(width, midY);
       leadingHeadX = width;
       leadingHeadY = midY;
     } else {
-
+      // Strictly Data-Driven: Plot authentic historical telemetry readings from physical MCU packets
       final validPoints = telemetryHistory.where((t) => t.finger && t.bpm > 0).toList();
       if (validPoints.length < 2) {
         path.moveTo(0, midY);
@@ -118,29 +130,43 @@ class _PpgWaveformPainter extends CustomPainter {
       }
     }
 
+    // Render path glow & crisp stroke
     canvas.drawPath(path, glowPaint);
     canvas.drawPath(path, wavePaint);
 
+    // Glowing scan head dot at the leading edge
     if (leadingHeadX != null && leadingHeadY != null) {
       final dotGlow = Paint()
-        ..color = (hasFinger ? Colors.white : Colors.amber.shade200).withValues(alpha: 0.6)
+        ..color = (hasFinger ? (isDarkMode ? Colors.white : const Color(0xFF004D40)) : Colors.amber.shade400).withValues(alpha: 0.6)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
-      final dotSolid = Paint()..color = hasFinger ? Colors.white : Colors.amber.shade200;
+      final dotSolid = Paint()..color = hasFinger ? (isDarkMode ? Colors.white : const Color(0xFF004D40)) : Colors.amber.shade600;
 
       canvas.drawCircle(Offset(leadingHeadX, leadingHeadY), 5.0, dotGlow);
       canvas.drawCircle(Offset(leadingHeadX, leadingHeadY), 2.5, dotSolid);
     }
 
+    // Outer border
+    final borderPaint = Paint()
+      ..color = isDarkMode ? const Color(0xFF00382E) : Colors.grey.shade300
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    canvas.drawRRect(rrect, borderPaint);
+
+    // Overlay Header & Real-time Metadata
     _drawOverlayHUD(canvas, size, effectiveBpm);
   }
 
   void _drawMedicalGrid(Canvas canvas, Size size) {
-
+    // Subtle, low-noise clinical grid preventing visual clutter
     final minorPaint = Paint()
-      ..color = const Color(0xFF004D40).withValues(alpha: 0.18)
+      ..color = isDarkMode
+          ? const Color(0xFF004D40).withValues(alpha: 0.18)
+          : const Color(0xFF004D40).withValues(alpha: 0.06)
       ..strokeWidth = 0.5;
     final majorPaint = Paint()
-      ..color = const Color(0xFF00796B).withValues(alpha: 0.32)
+      ..color = isDarkMode
+          ? const Color(0xFF00796B).withValues(alpha: 0.32)
+          : const Color(0xFF004D40).withValues(alpha: 0.14)
       ..strokeWidth = 0.8;
 
     const double step = 26.0;
@@ -157,16 +183,16 @@ class _PpgWaveformPainter extends CustomPainter {
   }
 
   void _drawOverlayHUD(Canvas canvas, Size size, int effectiveBpm) {
-
+    // 1. Live Status / Contact Indicator Badge (Right-aligned)
     final statusText = hasFinger && effectiveBpm > 0
         ? '$effectiveBpm BPM'
         : (hasFinger ? 'ACQUIRING' : 'NO SENSOR CONTACT');
     final statusColor = (hasFinger && effectiveBpm > 0)
-        ? const Color(0xFF69F0AE)
-        : const Color(0xFFFFB74D);
+        ? (isDarkMode ? const Color(0xFF69F0AE) : const Color(0xFF1B5E20))
+        : (isDarkMode ? const Color(0xFFFFB74D) : const Color(0xFFE65100));
     final statusBgColor = (hasFinger && effectiveBpm > 0)
-        ? const Color(0xFF004D40).withValues(alpha: 0.85)
-        : const Color(0xFF3E2723).withValues(alpha: 0.7);
+        ? (isDarkMode ? const Color(0xFF004D40).withValues(alpha: 0.85) : const Color(0xFFE8F5E9))
+        : (isDarkMode ? const Color(0xFF3E2723).withValues(alpha: 0.7) : const Color(0xFFFFF3E0));
 
     final statusPainter = TextPainter(
       text: TextSpan(
@@ -218,14 +244,15 @@ class _PpgWaveformPainter extends CustomPainter {
       Offset(badgeOffset.dx + badgePaddingH, badgeOffset.dy + badgePaddingV),
     );
 
+    // 2. Lead / Channel Label (Left-aligned, constrained to prevent collision)
     final maxTitleWidth = (size.width - badgeWidth - 28).clamp(80.0, size.width);
     final titlePainter = TextPainter(
-      text: const TextSpan(
+      text: TextSpan(
         text: 'PPG WAVEFORM • 25 mm/s',
         style: TextStyle(
-          color: Color(0xFF80CBC4),
+          color: isDarkMode ? const Color(0xFF80CBC4) : const Color(0xFF004D40),
           fontSize: 9.5,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           letterSpacing: 0.6,
         ),
       ),
@@ -242,7 +269,8 @@ class _PpgWaveformPainter extends CustomPainter {
     return oldDelegate.bpm != bpm ||
         oldDelegate.hasFinger != hasFinger ||
         oldDelegate.isMeasuring != isMeasuring ||
-        oldDelegate.telemetryHistory != telemetryHistory;
+        oldDelegate.telemetryHistory != telemetryHistory ||
+        oldDelegate.isDarkMode != isDarkMode;
   }
 }
 

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/clinic_recommendation_model.dart';
@@ -537,9 +538,11 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
     final riskBgColor = _getRiskBgColor(record.riskLevel);
     final isHighRisk = record.riskLevel.toLowerCase() == 'high';
     final isUrdu = LocaleService.isUrdu;
-
     final detectedCity = PatientProfileService.profile.city;
-    final allClinics = record.recommendedClinics;
+
+    var allClinics = record.recommendedClinics
+        .where((c) => (c.distanceKm ?? 999.0) <= 35.0)
+        .toList();
     final clinics = allClinics.take(3).toList();
 
     showModalBottomSheet(
@@ -644,6 +647,23 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
                         ),
                       ),
                     ],
+                  ),
+                  StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                    stream: FirebaseFirestore.instance
+                        .collection('skin_triage_reports')
+                        .doc(record.id)
+                        .snapshots(),
+                    builder: (context, firestoreSnap) {
+                      if (!firestoreSnap.hasData ||
+                          !firestoreSnap.data!.exists ||
+                          firestoreSnap.data!.data() == null) {
+                        return const SizedBox.shrink();
+                      }
+                      return _buildDoctorVerificationCard(
+                        firestoreSnap.data!.data()!,
+                        isUrdu,
+                      );
+                    },
                   ),
                   if (EmergencyRedFlagBanner.isHighRiskSeverity(
                     riskLevel: record.riskLevel,
@@ -1526,8 +1546,8 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
             const SizedBox(height: 8),
             Text(
               isUrdu
-                  ? 'میڈی اے آئی کے تجزیہ کردہ تمام اسکینز یہاں آپ کی ڈیوائس پر محفوظ ہوں گے۔'
-                  : 'Captured skin lesions analyzed by MediAI will be safely archived here on your device.',
+                  ? 'میڈی سکین اے آئی کے تجزیہ کردہ تمام اسکینز یہاں آپ کی ڈیوائس پر محفوظ ہوں گے۔'
+                  : 'Captured skin lesions analyzed by MediScanAI will be safely archived here on your device.',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 13, color: Colors.black54),
             ),
@@ -1553,6 +1573,117 @@ class _ScanHistoryPageState extends State<ScanHistoryPage> {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildDoctorVerificationCard(Map<String, dynamic> data, bool isUrdu) {
+    final status = data['status'] as String? ?? 'Pending Review';
+    if (status != 'Reviewed') return const SizedBox.shrink();
+
+    final notes = data['clinicianNotes'] as String? ?? '';
+    final doctor = data['reviewedBy'] as String? ?? 'Attending Clinician';
+    final reviewedAtRaw = data['reviewedAt'];
+    String formattedTime = '';
+    if (reviewedAtRaw != null) {
+      if (reviewedAtRaw is Timestamp) {
+        final dt = reviewedAtRaw.toDate();
+        formattedTime =
+            '${dt.day}/${dt.month}/${dt.year} ${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+      } else if (reviewedAtRaw is String) {
+        final dt = DateTime.tryParse(reviewedAtRaw);
+        if (dt != null) {
+          formattedTime =
+              '${dt.day}/${dt.month}/${dt.year} ${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+        } else {
+          formattedTime = reviewedAtRaw;
+        }
+      }
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 14, bottom: 6),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF86EFAC), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF16A34A).withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF16A34A),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.verified_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isUrdu ? 'ڈاکٹر سے تصدیق شدہ' : 'Verified by Doctor',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF15803D),
+                      ),
+                    ),
+                    if (doctor.isNotEmpty)
+                      Text(
+                        '${isUrdu ? "ماہر امراض جلد:" : "Reviewed by"} $doctor${formattedTime.isNotEmpty ? " • $formattedTime" : ""}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF166534),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const Divider(height: 1, color: Color(0xFFBBF7D0)),
+            const SizedBox(height: 8),
+            Text(
+              isUrdu
+                  ? 'ڈاکٹر کے ریمارکس اور نسخہ:'
+                  : 'Doctor Remarks & Prescription:',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF14532D),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              notes,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: Color(0xFF1E293B),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

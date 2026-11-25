@@ -3,12 +3,14 @@ import 'dart:convert';
 class PatientProfile {
   final String name;
   final String age;
+  final String gender;
   final String fitzpatrickType;
   final String city;
 
   const PatientProfile({
     this.name = 'Clinical Patient',
     this.age = '34',
+    this.gender = 'Unspecified',
     this.fitzpatrickType = 'Type III',
     this.city = 'Faisalabad',
   });
@@ -17,6 +19,7 @@ class PatientProfile {
     return {
       'name': name,
       'age': age,
+      'gender': gender,
       'fitzpatrickType': fitzpatrickType,
       'city': city,
     };
@@ -26,6 +29,7 @@ class PatientProfile {
     return PatientProfile(
       name: map['name'] as String? ?? 'Clinical Patient',
       age: map['age'] as String? ?? '34',
+      gender: map['gender'] as String? ?? 'Unspecified',
       fitzpatrickType: map['fitzpatrickType'] as String? ?? 'Type III',
       city: map['city'] as String? ?? 'Faisalabad',
     );
@@ -39,12 +43,14 @@ class PatientProfile {
   PatientProfile copyWith({
     String? name,
     String? age,
+    String? gender,
     String? fitzpatrickType,
     String? city,
   }) {
     return PatientProfile(
       name: name ?? this.name,
       age: age ?? this.age,
+      gender: gender ?? this.gender,
       fitzpatrickType: fitzpatrickType ?? this.fitzpatrickType,
       city: city ?? this.city,
     );
@@ -56,10 +62,11 @@ class PatientProfile {
     return other is PatientProfile &&
         other.name == name &&
         other.age == age &&
+        other.gender == gender &&
         other.fitzpatrickType == fitzpatrickType &&
         other.city == city;
   }
 
   @override
-  int get hashCode => Object.hash(name, age, fitzpatrickType, city);
+  int get hashCode => Object.hash(name, age, gender, fitzpatrickType, city);
 }
